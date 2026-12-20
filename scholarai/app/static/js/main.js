@@ -177,7 +177,9 @@ function showKnowledgeDetails(item, isEdge = false) {
   }
   if (item.stance) panel.append(makeText("p", "muted", "Evidence direction: " + item.stance));
   if (item.confidence) panel.append(makeText("p", "muted", "Confidence: " + item.confidence));
-  appendSourceLinks(panel, item.sources);
+  appendSourceLinks(panel, item.sources || (item.type === "paper" ? [{
+    title: item.label, url: item.url, year: item.year, authors: item.authors,
+  }] : []));
 }
 
 function renderTreeGroup(container, title, nodes) {
@@ -214,6 +216,7 @@ function renderKnowledgeTree(graph) {
   renderTreeGroup(tree, "Concepts and mechanisms", nodes.filter(node => node.type === "concept"));
   renderTreeGroup(tree, "Claims and evidence", nodes.filter(node => node.type === "claim"));
   renderTreeGroup(tree, "Research gaps", nodes.filter(node => node.type === "research_gap"));
+  renderTreeGroup(tree, "Study limitations", nodes.filter(node => node.type === "limitation"));
   renderTreeGroup(tree, "Retrieved papers", nodes.filter(node => node.type === "paper"));
   if (tree.children.length <= (root ? 1 : 0)) {
     tree.append(makeText("p", "muted", "No evidence-linked concepts were extracted. The retrieved papers are still listed in the report."));
@@ -240,6 +243,8 @@ function renderKnowledgeGraph(graph) {
     ["Concepts", summary.concepts ?? 0],
     ["Claims", summary.claims ?? 0],
     ["Research gaps", summary.research_gaps ?? 0],
+    ["Limitations", summary.limitations ?? 0],
+    ["Paper links", summary.paper_relationships ?? 0],
   ]) {
     const stat = document.createElement("div");
     stat.className = "graph-stat";
