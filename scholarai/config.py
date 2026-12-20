@@ -28,3 +28,5 @@ class Config:
     GEMINI_BATCH_SIZE = int(os.getenv("GEMINI_BATCH_SIZE", "6"))
     GEMINI_MAX_WORKERS = int(os.getenv("GEMINI_MAX_WORKERS", "2"))
     GEMINI_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_MAX_ABSTRACT_CHARS", "3000"))
+    GEMINI_KG_MAX_PAPERS = int(os.getenv("GEMINI_KG_MAX_PAPERS", "12"))
+    GEMINI_KG_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_KG_MAX_ABSTRACT_CHARS", "2200"))
