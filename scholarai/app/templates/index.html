@@ -6,6 +6,7 @@
     <title>ScholarAI — Research Investigation</title>
     <meta name="description" content="Investigate research ideas against scientific publications, claim by claim.">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+      <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   </head>
   <body>
     <main class="container">
@@ -48,6 +49,29 @@
         </div>
         <p id="result-summary" class="result-summary"></p>
         <p id="retrieval-status" class="muted"></p>
+
+        <section id="knowledge-map-panel" class="result-panel knowledge-map-panel" aria-labelledby="knowledge-map-title">
+          <div class="knowledge-map-heading">
+            <div>
+              <p class="eyebrow">Research intelligence</p>
+              <h3 id="knowledge-map-title">Scientific knowledge map</h3>
+              <p class="muted">Explore how concepts, claims, mechanisms, and papers connect.</p>
+            </div>
+            <div class="graph-toolbar" role="group" aria-label="Knowledge map view">
+              <button type="button" class="view-button is-active" data-graph-view="network">Network</button>
+              <button type="button" class="view-button" data-graph-view="tree">Knowledge tree</button>
+              <button type="button" id="graph-fit" class="secondary-button">Fit map</button>
+            </div>
+          </div>
+          <div id="knowledge-graph-stats" class="graph-stats" aria-live="polite"></div>
+          <div id="knowledge-graph-network" class="knowledge-graph-network" role="img" aria-label="Interactive scientific knowledge network"></div>
+          <div id="knowledge-graph-tree" class="knowledge-graph-tree" hidden></div>
+          <aside id="knowledge-node-details" class="knowledge-node-details" aria-live="polite">
+            <strong>Explore the map</strong>
+            <p class="muted">Select a node or connection to inspect its evidence and source papers.</p>
+          </aside>
+          <p id="knowledge-graph-notice" class="disclaimer"></p>
+        </section>
 
         <div class="results-grid">
           <section class="result-panel">
