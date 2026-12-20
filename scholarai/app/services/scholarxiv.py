@@ -135,35 +135,8 @@ def _deduplicate_papers(papers):
 
 
 def build_search_queries(idea):
-    """Create a few focused queries without replacing the user's original query."""
-    original = " ".join(str(idea or "").split())
-    if not original:
-        return []
-
-    lower = original.lower()
-    matched = {
-        group: next((term for term in terms if term in lower), "")
-        for group, terms in SEARCH_CONCEPTS.items()
-    }
-    queries = [original[:500]]
-
-    if matched["exposure"] and matched["outcome"]:
-        queries.append(f'{matched["exposure"]} {matched["outcome"]}')
-    if matched["exposure"] and matched["risk_factor"] and matched["outcome"]:
-        queries.append(
-            f'{matched["exposure"]} {matched["risk_factor"]} {matched["outcome"]}'
-        )
-    if matched["mechanism"] and matched["outcome"]:
-        queries.append(f'{matched["mechanism"]} {matched["outcome"]}')
-
-    unique = []
-    seen = set()
-    for query in queries:
-        key = query.casefold()
-        if key not in seen:
-            seen.add(key)
-            unique.append(query)
-    return unique[:4]
+    """Expand any scientific hypothesis into bounded, diverse ScholarXIV queries."""
+    return expand_search_queries(idea, max_queries=6)
 
 
 def _request_search_page(url, headers, query, page, limit, timeout):
