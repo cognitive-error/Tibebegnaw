@@ -8,6 +8,7 @@ on:
       - fix/scholarxiv-gemini-integration
       - feat/research-retrieval-improvements
       - feat/research-quality-pipeline
+      - feat/research-knowledge-graph
   pull_request:
     branches:
       - main
@@ -38,3 +39,6 @@ jobs:
           SCHOLARXIV_API_KEY: test-scholar-key
           GEMINI_API_KEY: test-gemini-key
         run: python -m pytest -q
+
+      - name: Check frontend JavaScript syntax
+        run: node --check app/static/js/main.js
