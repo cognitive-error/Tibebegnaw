@@ -97,6 +97,7 @@ function renderResults(data) {
   renderList(references, data.references, "No references were used in the analysis.");
   resultsSection.hidden = false;
   renderKnowledgeGraph(data.knowledge_graph);
+  renderEvidenceExplorer(data.knowledge_graph);
   resultsSection.hidden = false;
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -157,7 +158,7 @@ function appendSourceLinks(container, sources) {
     } else {
       item.textContent = source.title;
     }
-    const meta = [source.year, source.authors].filter(Boolean).join(" · ");
+    const meta = [source.authors, source.year, source.journal, source.doi ? "DOI: " + source.doi : ""].filter(Boolean).join(" · ");
     if (meta) item.append(makeText("small", "muted", " — " + meta));
     list.append(item);
   }
@@ -172,13 +173,16 @@ function showKnowledgeDetails(item, isEdge = false) {
   if (!isEdge && item.type) {
     panel.append(makeText("p", "graph-type-label", item.type.replaceAll("_", " ")));
   }
-  if (item.description || item.evidence) {
-    panel.append(makeText("p", "", item.description || item.evidence));
-  }
+  if (item.description || item.evidence) panel.append(makeText("p", "", item.description || item.evidence));
+  if (item.journal) panel.append(makeText("p", "muted", "Journal: " + item.journal));
+  if (item.year) panel.append(makeText("p", "muted", "Publication year: " + item.year));
+  if (item.doi) panel.append(makeText("p", "muted", "DOI: " + item.doi));
   if (item.stance) panel.append(makeText("p", "muted", "Evidence direction: " + item.stance));
   if (item.confidence) panel.append(makeText("p", "muted", "Confidence: " + item.confidence));
+  if (item.abstract) panel.append(makeText("p", "", item.abstract));
   appendSourceLinks(panel, item.sources || (item.type === "paper" ? [{
     title: item.label, url: item.url, year: item.year, authors: item.authors,
+    doi: item.doi, journal: item.journal, abstract: item.description,
   }] : []));
 }
 
@@ -236,6 +240,8 @@ function renderKnowledgeGraph(graph) {
   const edges = Array.isArray(safeGraph.edges) ? safeGraph.edges : [];
   const summary = safeGraph.summary || {};
   statsElement.replaceChildren();
+  let statDetails = document.querySelector("#knowledge-stat-details");
+  if (!statDetails) { statDetails = document.createElement("aside"); statDetails.id = "knowledge-stat-details"; statDetails.hidden = true; statsElement.after(statDetails); }
   for (const [label, value] of [
     ["Nodes", summary.nodes ?? nodes.length],
     ["Connections", summary.connections ?? edges.length],
@@ -246,10 +252,14 @@ function renderKnowledgeGraph(graph) {
     ["Limitations", summary.limitations ?? 0],
     ["Paper links", summary.paper_relationships ?? 0],
   ]) {
-    const stat = document.createElement("div");
-    stat.className = "graph-stat";
+    const stat = document.createElement("button");
+    stat.type = "button";
+    stat.className = "graph-stat graph-stat-button";
+    stat.dataset.stat = label.toLowerCase().replaceAll(" ", "_");
+    stat.setAttribute("aria-label", "View details for " + label);
     stat.append(makeText("strong", "", String(value)));
     stat.append(makeText("span", "", label));
+    stat.addEventListener("click", () => showKnowledgeStatDetails(stat.dataset.stat, label));
     statsElement.append(stat);
   }
   if (noticeElement) {
@@ -589,3 +599,93 @@ renderKnowledgeGraph = function(graph) {
   renderKnowledgeGraphBase(graph);
   bindKnowledgeGraphControls(graph);
 };
+
+
+function createEvidencePaperCard(source, stance, explanation) {
+  const details = document.createElement("details");
+  details.className = "evidence-paper-detail";
+  const summary = document.createElement("summary");
+  summary.textContent = source.title || "Paper title unavailable";
+  details.append(summary);
+  const meta = [source.authors, source.year, source.journal, source.doi ? "DOI: " + source.doi : ""].filter(Boolean).join(" · ");
+  details.append(makeText("p", "muted", meta || "Citation metadata unavailable"));
+  details.append(makeText("p", "evidence-direction", "Evidence classification: " + stance));
+  if (explanation) details.append(makeText("p", "", explanation));
+  if (source.abstract) details.append(makeText("p", "", source.abstract));
+  if (source.url && /^https?:\/\//i.test(source.url)) {
+    const link = document.createElement("a");
+    link.href = source.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.textContent = "Open original paper"; details.append(link);
+  } else details.append(makeText("p", "muted", "Source unavailable"));
+  return details;
+}
+
+function renderEvidenceExplorer(graph) {
+  const groups = {
+    supporting: document.querySelector("#kg-supporting-papers"),
+    opposing: document.querySelector("#kg-opposing-papers"),
+    gaps: document.querySelector("#kg-research-gaps"),
+    limitations: document.querySelector("#kg-limitations"),
+  };
+  if (!groups.supporting) return;
+  Object.values(groups).forEach(el => el.replaceChildren());
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+  const papers = nodes.filter(node => node.type === "paper");
+  const paperByTitle = new Map(papers.map(p => [String(p.label || "").toLowerCase(), {
+    title: p.label, authors: p.authors, year: p.year, journal: p.journal,
+    doi: p.doi, url: p.url, abstract: p.description,
+  }]));
+  const seen = { supporting: new Set(), opposing: new Set() };
+  for (const claim of nodes.filter(node => node.type === "claim")) {
+    const stance = ["supporting", "opposing"].includes(claim.stance) ? claim.stance : "mixed / inconclusive";
+    if (claim.stance === "supporting" || claim.stance === "opposing") {
+      for (const source of claim.sources || []) {
+        const key = String(source.title || "").toLowerCase();
+        if (!key || seen[claim.stance].has(key)) continue;
+        seen[claim.stance].add(key);
+        groups[claim.stance].append(createEvidencePaperCard(source, stance, claim.description));
+      }
+    }
+  }
+  for (const key of ["supporting", "opposing"]) {
+    if (!groups[key].children.length) groups[key].append(makeText("p", "muted", "No paper-linked " + key + " claims were extracted."));
+  }
+  for (const node of nodes.filter(n => n.type === "research_gap" || n.type === "limitation")) {
+    const target = node.type === "research_gap" ? groups.gaps : groups.limitations;
+    const card = document.createElement("article"); card.className = "evidence-card";
+    card.append(makeText("h4", "", node.label));
+    if (node.description) card.append(makeText("p", "", node.description));
+    appendSourceLinks(card, node.sources || []);
+    if (!node.sources?.length) card.append(makeText("p", "muted", "Source unavailable"));
+    target.append(card);
+  }
+  if (!groups.gaps.children.length) groups.gaps.append(makeText("p", "muted", "No research gaps were extracted."));
+  if (!groups.limitations.children.length) groups.limitations.append(makeText("p", "muted", "No limitations were extracted."));
+}
+
+function showKnowledgeStatDetails(kind, label) {
+  const graph = currentKnowledgeGraph || {};
+  const nodes = graph.nodes || [], edges = graph.edges || [];
+  const panel = document.querySelector("#knowledge-stat-details");
+  if (!panel) return;
+  panel.hidden = false; panel.replaceChildren();
+  panel.append(makeText("h4", "", label + " details"));
+  const nodeMap = new Map(nodes.map(n => [n.id, n]));
+  let selected = [];
+  if (kind === "nodes") selected = nodes;
+  else if (kind === "connections") selected = edges;
+  else if (kind === "papers" || kind === "paper_links") selected = nodes.filter(n => n.type === "paper");
+  else if (kind === "concepts") selected = nodes.filter(n => n.type === "concept");
+  else if (kind === "claims") selected = nodes.filter(n => n.type === "claim");
+  else if (kind === "research_gaps") selected = nodes.filter(n => n.type === "research_gap");
+  else if (kind === "limitations") selected = nodes.filter(n => n.type === "limitation");
+  if (!selected.length) panel.append(makeText("p", "muted", "No " + label.toLowerCase() + " details are available."));
+  for (const item of selected) {
+    const button = document.createElement("button"); button.type = "button";
+    button.className = "stat-detail-item";
+    const title = item.type ? item.label : ((item.relation || "connection").replaceAll("_", " ") + ": " + (nodeMap.get(item.source)?.label || "Unknown") + " → " + (nodeMap.get(item.target)?.label || "Unknown"));
+    button.textContent = title || "Details unavailable";
+    button.addEventListener("click", () => showKnowledgeDetails(item, !item.type));
+    panel.append(button);
+  }
+}
