@@ -252,3 +252,46 @@ def test_investigate_route_returns_report():
         )
     assert response.status_code == 200
     assert response.get_json()["verdict"] == "Supported"
+
+
+def test_search_query_expansion_is_not_limited_to_medical_terms():
+    from app.services.hypothesis import expand_search_queries, extract_keywords
+
+    hypothesis = (
+        "Machine learning algorithms improve crop disease detection "
+        "using satellite imagery and soil moisture measurements."
+    )
+    keywords = extract_keywords(hypothesis)
+    queries = expand_search_queries(hypothesis)
+
+    assert keywords
+    assert len(queries) >= 2
+    assert any("crop" in query.lower() for query in queries)
+    assert all(len(query) <= 500 for query in queries)
+
+
+def test_research_domain_detection_supports_multiple_fields():
+    from app.services.hypothesis import detect_research_domains
+
+    domains = detect_research_domains(
+        "Machine learning for crop disease detection under climate change"
+    )
+
+    assert "Technology and computer science" in domains
+    assert "Agriculture and food systems" in domains
+    assert "Environmental science" in domains
+
+
+def test_paper_categorization_includes_detected_research_domain():
+    paper = {
+        "title": "Machine learning for crop disease detection",
+        "abstract": "A computational algorithm classifies plant disease in crop images.",
+    }
+    result = categorize_paper(
+        paper,
+        "Machine learning algorithms improve crop disease detection.",
+    )
+
+    assert "research_domains" in result
+    assert "Agriculture and food systems" in result["research_domains"]
+    assert "Technology and computer science" in result["research_domains"]
