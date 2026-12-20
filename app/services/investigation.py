@@ -1,0 +1,144 @@
+from app.services.gemini import analyze_evidence
+from app.services.research import categorize_paper
+from app.services.scholarxiv import search_papers
+
+
+def _paper_reference(paper, analyzed=True):
+    return {
+        "title": paper.get("title", ""),
+        "authors": paper.get("authors", ""),
+        "year": str(paper.get("year") or ""),
+        "url": paper.get("url", ""),
+        "doi": paper.get("doi", ""),
+        "source": paper.get("source", ""),
+        "research_categories": paper.get("research_categories", []),
+        "study_type": paper.get("study_type", ""),
+        "relevance_level": paper.get("relevance_level", ""),
+        "relevance_score": paper.get("relevance_score", 0),
+        "used_in_analysis": analyzed,
+    }
+
+
+def _screening_summary(papers):
+    counts = {"direct": 0, "partial": 0, "weak": 0}
+    for paper in papers:
+        level = paper.get("relevance_level", "weak")
+        counts[level] = counts.get(level, 0) + 1
+    return counts
+
+
+def _empty_report(idea, retrieval, papers, message):
+    limitations = [message]
+    if retrieval.get("note"):
+        limitations.append(str(retrieval["note"]))
+    return {
+        "verdict": "Insufficient evidence",
+        "summary": message,
+        "supporting_evidence": [],
+        "opposing_evidence": [],
+        "mixed_evidence": [],
+        "limitations": limitations,
+        "references": [],
+        "paper_assessments": [
+            _paper_reference(paper, analyzed=False) for paper in papers
+        ],
+        "research_idea": idea,
+        "papers_retrieved": len(papers),
+        "papers_selected": 0,
+        "papers_analyzed": 0,
+        "screening": _screening_summary(papers),
+        "retrieval": retrieval,
+        "providers": {"literature": "ScholarXIV", "analysis": "Google Gemini"},
+    }
+
+
+def investigate(idea, config):
+    papers, retrieval = search_papers(idea, config, include_metadata=True)
+
+    if not papers:
+        return _empty_report(
+            idea,
+            retrieval,
+            papers,
+            "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
+        )
+
+    for paper in papers:
+        categorize_paper(paper, idea)
+
+    analyzable = [
+        paper for paper in papers
+        if isinstance(paper.get("abstract"), str) and paper["abstract"].strip()
+    ]
+    selected = [
+        paper for paper in analyzable
+        if paper.get("relevance_level") in {"direct", "partial"}
+    ]
+    selected.sort(
+        key=lambda paper: (
+            paper.get("relevance_level") == "direct",
+            paper.get("relevance_score", 0),
+        ),
+        reverse=True,
+    )
+
+    if not selected:
+        return _empty_report(
+            idea,
+            retrieval,
+            papers,
+            "Papers were retrieved, but none had enough topical overlap with the hypothesis and a usable abstract to justify evidence analysis. The hypothesis remains unassessed.",
+        )
+
+    try:
+        max_analysis = max(
+            1, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 20)), 40)
+        )
+    except (TypeError, ValueError):
+        max_analysis = 20
+    selected = selected[:max_analysis]
+
+    report = analyze_evidence(idea, selected, config)
+    report["papers_retrieved"] = len(papers)
+    report["papers_selected"] = len(selected)
+    report["papers_analyzed"] = len(selected)
+    report["research_idea"] = idea
+    report["retrieval"] = retrieval
+    report["screening"] = _screening_summary(papers)
+
+    # Every paper sent to Gemini is listed, even if Gemini only cites a subset
+    # in its supporting/opposing/mixed evidence sections.
+    assessment_map = {
+        " ".join(str(item.get("title") or "").casefold().split()): item
+        for item in report.get("paper_assessments", [])
+        if isinstance(item, dict)
+    }
+    assessments = []
+    for paper in selected:
+        item = _paper_reference(paper, analyzed=True)
+        ai_assessment = assessment_map.get(
+            " ".join(paper.get("title", "").casefold().split()), {}
+        )
+        item["quality_notes"] = ai_assessment.get(
+            "quality_notes",
+            "Study quality cannot be fully assessed from the available metadata and abstract alone.",
+        )
+        item["study_design"] = ai_assessment.get(
+            "study_design", "Not clearly reported in the available abstract."
+        )
+        assessments.append(item)
+    report["paper_assessments"] = assessments
+    report["references"] = [_paper_reference(paper) for paper in selected]
+
+    excluded = len(papers) - len(selected)
+    if excluded:
+        report.setdefault("limitations", []).append(
+            f"{excluded} retrieved paper(s) were not included in Gemini analysis because they were weakly relevant, lacked an abstract, or exceeded the analysis limit."
+        )
+    if retrieval.get("note"):
+        report.setdefault("limitations", []).append(str(retrieval["note"]))
+    report["providers"] = {
+        "literature": "ScholarXIV",
+        "analysis": "Google Gemini",
+    }
+    return report
