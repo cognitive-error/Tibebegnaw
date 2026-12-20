@@ -348,3 +348,221 @@ function renderKnowledgeGraph(graph) {
   };
   panel.hidden = false;
 }
+
+
+
+/* Relationship-driven tree, graph filters, and portable exports. */
+let currentKnowledgeGraph = null;
+
+function renderKnowledgeTree(graph) {
+  const tree = document.querySelector("#knowledge-graph-tree");
+  if (!tree) return;
+  tree.replaceChildren();
+
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+  const edges = Array.isArray(graph?.edges) ? graph.edges : [];
+  const nodeMap = new Map(nodes.map(node => [node.id, node]));
+  const outgoing = new Map();
+  for (const edge of edges) {
+    if (!outgoing.has(edge.source)) outgoing.set(edge.source, []);
+    outgoing.get(edge.source).push(edge);
+  }
+
+  const root = nodes.find(node => node.type === "hypothesis");
+  if (!root) {
+    tree.append(makeText("p", "muted", "No hypothesis root was returned for this knowledge graph."));
+    return;
+  }
+
+  tree.append(makeText("div", "tree-root", root.label));
+  const visited = new Set([root.id]);
+  const typeOrder = { concept: 1, claim: 2, paper: 3, research_gap: 4, limitation: 5 };
+
+  function renderBranch(parent, edge, path, depth) {
+    const node = nodeMap.get(edge.target);
+    if (!node) return;
+    const details = document.createElement("details");
+    details.className = "tree-item";
+    details.dataset.nodeId = node.id;
+    details.dataset.nodeType = node.type || "other";
+    details.dataset.stance = node.stance || "";
+    const summary = document.createElement("summary");
+    const relation = (edge.relation || "related_to").replaceAll("_", " ");
+    summary.textContent = relation + " → " + node.label;
+    details.append(summary);
+
+    if (edge.evidence) details.append(makeText("p", "tree-edge-evidence", "Connection evidence: " + edge.evidence));
+    if (node.description) details.append(makeText("p", "", node.description));
+    if (node.stance) details.append(makeText("p", "muted", "Evidence direction: " + node.stance));
+    if (node.confidence || edge.confidence) {
+      details.append(makeText("p", "muted", "Confidence: " + (edge.confidence || node.confidence)));
+    }
+    appendSourceLinks(details, edge.sources?.length ? edge.sources : (
+      node.sources || (node.type === "paper" ? [{
+        title: node.label, url: node.url, year: node.year, authors: node.authors,
+      }] : [])
+    ));
+
+    const cycle = path.has(node.id);
+    const alreadyVisited = visited.has(node.id);
+    if (cycle || alreadyVisited || depth >= 7) {
+      details.append(makeText("p", "tree-crosslink", cycle
+        ? "This connection loops back to an earlier node."
+        : alreadyVisited
+          ? "This node is also connected through another branch."
+          : "Further connections are available in the network view."));
+    } else {
+      visited.add(node.id);
+      const nextEdges = (outgoing.get(node.id) || []).slice().sort((a, b) => {
+        const aNode = nodeMap.get(a.target), bNode = nodeMap.get(b.target);
+        return (typeOrder[aNode?.type] || 9) - (typeOrder[bNode?.type] || 9);
+      });
+      if (nextEdges.length) {
+        const branch = document.createElement("div");
+        branch.className = "tree-branch";
+        const nextPath = new Set(path);
+        nextPath.add(node.id);
+        for (const nextEdge of nextEdges) renderBranch(branch, nextEdge, nextPath, depth + 1);
+        details.append(branch);
+      }
+    }
+    parent.append(details);
+  }
+
+  const rootBranch = document.createElement("div");
+  rootBranch.className = "tree-branch";
+  for (const edge of outgoing.get(root.id) || []) renderBranch(rootBranch, edge, new Set([root.id]), 1);
+  tree.append(rootBranch);
+
+  const disconnected = nodes.filter(node => !visited.has(node.id));
+  if (disconnected.length) {
+    const section = document.createElement("section");
+    section.className = "tree-group";
+    section.append(makeText("h4", "", "Additional connected evidence"));
+    const branch = document.createElement("div");
+    branch.className = "tree-branch";
+    for (const node of disconnected) {
+      renderBranch(branch, {
+        target: node.id,
+        relation: "additional_evidence",
+        evidence: "",
+        sources: node.sources || [],
+        confidence: node.confidence || "",
+      }, new Set(), 1);
+    }
+    section.append(branch);
+    tree.append(section);
+  }
+}
+
+function applyKnowledgeGraphFilters() {
+  const search = (document.querySelector("#knowledge-search")?.value || "").trim().toLowerCase();
+  const type = document.querySelector("#knowledge-type-filter")?.value || "all";
+  const stance = document.querySelector("#knowledge-stance-filter")?.value || "all";
+
+  if (knowledgeNetwork) {
+    const matches = knowledgeNetwork.nodes().filter(node => {
+      const data = node.data();
+      const typeMatch = type === "all" || data.type === type;
+      const stanceMatch = stance === "all" || data.stance === stance;
+      const searchMatch = !search || (String(data.label || "") + " " + String(data.description || "")).toLowerCase().includes(search);
+      return typeMatch && stanceMatch && searchMatch;
+    });
+    const visibleIds = new Set(matches.map(node => node.id()));
+    if (search) {
+      matches.forEach(node => node.neighborhood("node").forEach(neighbor => {
+        const data = neighbor.data();
+        const typeMatch = type === "all" || data.type === type;
+        const stanceMatch = stance === "all" || data.stance === stance;
+        if (typeMatch && stanceMatch) visibleIds.add(neighbor.id());
+      }));
+    }
+    knowledgeNetwork.nodes().forEach(node => {
+      if (visibleIds.has(node.id())) node.show();
+      else node.hide();
+    });
+    knowledgeNetwork.edges().forEach(edge => {
+      const visible = visibleIds.has(edge.data("source")) && visibleIds.has(edge.data("target"));
+      if (visible) edge.show();
+      else edge.hide();
+    });
+  }
+
+  const tree = document.querySelector("#knowledge-graph-tree");
+  if (tree) {
+    function filterBranch(details) {
+      const childBranches = Array.from(details.children).filter(child => child.classList?.contains("tree-branch"));
+      const childDetails = childBranches.flatMap(branch => Array.from(branch.children).filter(child => child.tagName === "DETAILS"));
+      const childVisible = childDetails.map(filterBranch).some(Boolean);
+      const ownText = (details.querySelector(":scope > summary")?.textContent || "").toLowerCase();
+      const typeMatch = type === "all" || details.dataset.nodeType === type;
+      const stanceMatch = stance === "all" || details.dataset.stance === stance;
+      const searchMatch = !search || ownText.includes(search);
+      const ownVisible = typeMatch && stanceMatch && searchMatch;
+      details.hidden = !(ownVisible || childVisible);
+      if (childVisible && !ownVisible) details.open = true;
+      return !details.hidden;
+    }
+    tree.querySelectorAll(":scope > .tree-branch > details, :scope > .tree-group > .tree-branch > details").forEach(filterBranch);
+  }
+}
+
+function downloadKnowledgeFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function bindKnowledgeGraphControls(graph) {
+  currentKnowledgeGraph = graph || { nodes: [], edges: [], summary: {} };
+  ["knowledge-search", "knowledge-type-filter", "knowledge-stance-filter"].forEach(id => {
+    const control = document.getElementById(id);
+    if (!control) return;
+    control.oninput = applyKnowledgeGraphFilters;
+    control.onchange = applyKnowledgeGraphFilters;
+  });
+
+  const expand = document.querySelector("#tree-expand-all");
+  if (expand) expand.onclick = () => document.querySelectorAll("#knowledge-graph-tree details").forEach(item => { item.open = true; });
+  const collapse = document.querySelector("#tree-collapse-all");
+  if (collapse) collapse.onclick = () => document.querySelectorAll("#knowledge-graph-tree details").forEach(item => { item.open = false; });
+
+  const exportJson = document.querySelector("#graph-export-json");
+  if (exportJson) exportJson.onclick = () => downloadKnowledgeFile(
+    "scholarai-knowledge-graph.json",
+    JSON.stringify(currentKnowledgeGraph, null, 2),
+    "application/json"
+  );
+
+  const exportCsv = document.querySelector("#graph-export-csv");
+  if (exportCsv) exportCsv.onclick = () => {
+    const nodes = new Map((currentKnowledgeGraph.nodes || []).map(node => [node.id, node]));
+    const rows = [["source", "target", "relationship", "confidence", "evidence", "source_papers"]];
+    for (const edge of currentKnowledgeGraph.edges || []) {
+      rows.push([
+        nodes.get(edge.source)?.label || edge.source,
+        nodes.get(edge.target)?.label || edge.target,
+        edge.relation || "",
+        edge.confidence || "",
+        edge.evidence || "",
+        (edge.sources || []).map(source => source.title).join("; "),
+      ]);
+    }
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
+    downloadKnowledgeFile("scholarai-knowledge-connections.csv", csv, "text/csv;charset=utf-8");
+  };
+
+  applyKnowledgeGraphFilters();
+}
+
+const renderKnowledgeGraphBase = renderKnowledgeGraph;
+renderKnowledgeGraph = function(graph) {
+  renderKnowledgeGraphBase(graph);
+  bindKnowledgeGraphControls(graph);
+};
