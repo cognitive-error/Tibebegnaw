@@ -65,14 +65,33 @@ def assemble_knowledge_graph(idea, papers, analysis):
     paper_map = {_key(p.get("title")): p for p in papers}
     nodes, edges, node_ids = [], [], set()
 
+    node_by_id = {}
+
     def add_node(kind, label, description="", **metadata):
         label = str(label or "").strip()
         if not label:
             return None
         node_id = _node_id(kind, label)
-        if node_id in node_ids:
+        if node_id in node_by_id:
+            existing = node_by_id[node_id]
+            new_description = str(description or "").strip()
+            if new_description and new_description not in existing["description"]:
+                existing["description"] = (existing["description"] + " " + new_description).strip()[:1800]
+            for key, value in metadata.items():
+                if isinstance(value, list):
+                    current = existing.setdefault(key, [])
+                    known = {
+                        _key(item.get("title")) if isinstance(item, dict) else _key(item)
+                        for item in current
+                    }
+                    for item in value:
+                        item_key = _key(item.get("title")) if isinstance(item, dict) else _key(item)
+                        if item_key and item_key not in known:
+                            current.append(item)
+                            known.add(item_key)
+                elif value not in (None, "") and existing.get(key) in (None, ""):
+                    existing[key] = value
             return node_id
-        node_ids.add(node_id)
         node = {
             "id": node_id,
             "type": kind,
@@ -80,6 +99,8 @@ def assemble_knowledge_graph(idea, papers, analysis):
             "description": str(description or "")[:1800],
         }
         node.update(metadata)
+        node_by_id[node_id] = node
+        node_ids.add(node_id)
         nodes.append(node)
         return node_id
 
@@ -264,8 +285,82 @@ def assemble_knowledge_graph(idea, papers, analysis):
     }
 
 
-def analyze_knowledge_graph(idea, papers, config):
-    """Ask Gemini to extract an evidence-linked concept map from retrieved abstracts."""
+def _bounded_int(value, default, minimum, maximum):
+    try:
+        return max(minimum, min(int(value), maximum))
+    except (TypeError, ValueError):
+        return default
+
+
+def _merge_analysis_batches(analyses):
+    """Merge batch extractions while retaining every trusted paper-title reference."""
+    fields = (
+        "concepts", "claims", "relationships", "paper_relationships",
+        "limitations", "research_gaps",
+    )
+    merged = {field: [] for field in fields}
+    indexes = {field: {} for field in fields}
+    confidence_rank = {"low": 0, "moderate": 1, "high": 2}
+
+    def item_key(field, item):
+        if field == "concepts":
+            return _key(item.get("name"))
+        if field == "claims":
+            return _key(item.get("claim"))
+        if field == "relationships":
+            return (_key(item.get("source_concept")), _key(item.get("target_concept")), _key(item.get("relation")))
+        if field == "paper_relationships":
+            return (_key(item.get("source_paper")), _key(item.get("target_paper")), _key(item.get("relationship")))
+        if field == "limitations":
+            return _key(item.get("limitation"))
+        return _key(item.get("gap"))
+
+    for analysis in analyses:
+        for field in fields:
+            for raw_item in _as_list(analysis.get(field)):
+                if not isinstance(raw_item, dict):
+                    continue
+                key = item_key(field, raw_item)
+                if not key or key == ("", "", ""):
+                    continue
+                existing = indexes[field].get(key)
+                if existing is None:
+                    existing = dict(raw_item)
+                    existing["paper_titles"] = list(dict.fromkeys(
+                        str(title).strip() for title in _as_list(raw_item.get("paper_titles")) if str(title).strip()
+                    ))
+                    indexes[field][key] = existing
+                    merged[field].append(existing)
+                    continue
+
+                titles = existing.setdefault("paper_titles", [])
+                known_titles = {_key(title) for title in titles}
+                for title in _as_list(raw_item.get("paper_titles")):
+                    title = str(title or "").strip()
+                    if title and _key(title) not in known_titles:
+                        titles.append(title)
+                        known_titles.add(_key(title))
+
+                for text_field in ("description", "evidence", "why_it_matters"):
+                    incoming = str(raw_item.get(text_field) or "").strip()
+                    current = str(existing.get(text_field) or "").strip()
+                    if incoming and incoming not in current:
+                        existing[text_field] = (current + " " + incoming).strip()[:2400]
+
+                if field == "claims":
+                    old_stance = str(existing.get("stance") or "unclear").casefold()
+                    new_stance = str(raw_item.get("stance") or "unclear").casefold()
+                    if old_stance != new_stance and new_stance != "unclear":
+                        existing["stance"] = "mixed"
+                old_confidence = str(existing.get("confidence") or "low").casefold()
+                new_confidence = str(raw_item.get("confidence") or "low").casefold()
+                if confidence_rank.get(new_confidence, 0) < confidence_rank.get(old_confidence, 0):
+                    existing["confidence"] = new_confidence
+
+    return merged
+
+
+def _analyze_knowledge_batch(idea, papers, config):
     api_key = config.get("GEMINI_API_KEY")
     if not api_key:
         raise IntegrationError(
@@ -274,15 +369,7 @@ def analyze_knowledge_graph(idea, papers, config):
             503,
         )
 
-    max_papers = max(1, min(int(config.get("GEMINI_KG_MAX_PAPERS", 12)), 20))
-    abstract_limit = max(500, min(int(config.get("GEMINI_KG_MAX_ABSTRACT_CHARS", 2200)), 4000))
-    usable = [
-        p for p in papers
-        if isinstance(p, dict) and p.get("title") and (p.get("abstract") or "").strip()
-    ][:max_papers]
-    if not usable:
-        return assemble_knowledge_graph(idea, papers, {})
-
+    abstract_limit = _bounded_int(config.get("GEMINI_KG_MAX_ABSTRACT_CHARS", 2200), 2200, 500, 4000)
     evidence = [{
         "title": p.get("title", ""),
         "authors": p.get("authors", ""),
@@ -292,7 +379,7 @@ def analyze_knowledge_graph(idea, papers, config):
         "doi": p.get("doi", ""),
         "study_type": p.get("study_type", ""),
         "relevance_level": p.get("relevance_level", ""),
-    } for p in usable]
+    } for p in papers if p.get("title") and (p.get("abstract") or "").strip()]
 
     prompt = f"""
 You are extracting a scientific knowledge graph from research abstracts.
@@ -373,4 +460,64 @@ Supplied papers:
         logger.warning("Gemini returned invalid knowledge graph JSON")
         raise IntegrationError("KNOWLEDGE_GRAPH_INVALID_RESPONSE", "Gemini returned an invalid knowledge graph response.", 502) from exc
 
-    return assemble_knowledge_graph(idea, usable, analysis)
+    return analysis
+
+
+def analyze_knowledge_graph(idea, papers, config):
+    """Extract a larger graph in bounded batches and merge overlapping concepts safely."""
+    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 20), 20, 1, 40)
+    batch_size = _bounded_int(config.get("GEMINI_KG_BATCH_SIZE", 6), 6, 2, 10)
+    workers = _bounded_int(config.get("GEMINI_KG_MAX_WORKERS", 2), 2, 1, 3)
+    usable = [
+        p for p in papers
+        if isinstance(p, dict) and p.get("title") and (p.get("abstract") or "").strip()
+    ][:max_papers]
+
+    if not usable:
+        graph = assemble_knowledge_graph(idea, papers, {})
+        graph["status"] = "ready"
+        graph["coverage"] = {"papers_available": len(papers), "papers_analyzed": 0, "batches_completed": 0, "batches_failed": 0}
+        return graph
+
+    batches = [usable[index:index + batch_size] for index in range(0, len(usable), batch_size)]
+    analyses, failures, completed_titles = [], [], []
+    if len(batches) == 1:
+        analyses.append(_analyze_knowledge_batch(idea, batches[0], config))
+        completed_titles.extend(paper["title"] for paper in batches[0])
+    else:
+        with ThreadPoolExecutor(max_workers=min(workers, len(batches))) as executor:
+            futures = {
+                executor.submit(_analyze_knowledge_batch, idea, batch, config): batch
+                for batch in batches
+            }
+            for future in as_completed(futures):
+                batch = futures[future]
+                try:
+                    analyses.append(future.result())
+                    completed_titles.extend(paper["title"] for paper in batch)
+                except IntegrationError as exc:
+                    failures.append(exc)
+                    logger.warning("Knowledge graph batch failed: %s", exc.code)
+
+    if not analyses:
+        raise failures[0] if failures else IntegrationError(
+            "KNOWLEDGE_GRAPH_FAILED", "No knowledge graph extraction batch completed.", 502
+        )
+
+    merged_analysis = _merge_analysis_batches(analyses)
+    graph = assemble_knowledge_graph(idea, papers, merged_analysis)
+    graph["status"] = "partial" if failures else "ready"
+    graph["coverage"] = {
+        "papers_available": len(papers),
+        "papers_with_abstracts": len(usable),
+        "papers_analyzed": len(completed_titles),
+        "batches_completed": len(analyses),
+        "batches_failed": len(failures),
+        "paper_titles_analyzed": completed_titles,
+    }
+    if failures:
+        graph["notice"] += (
+            f" Knowledge graph extraction was partial: {len(failures)} of {len(batches)} batches failed. "
+            "Some papers may not be represented in the extracted claims and relationships."
+        )
+    return graph
