@@ -9,43 +9,46 @@ STOPWORDS = {
     "with", "within", "without", "would", "while", "which", "what", "when",
     "where", "whether", "significantly", "associated", "effects", "effect",
     "increase", "increases", "increased", "increasing", "decrease", "higher",
-    "lower", "compared", "among", "using", "based", "study", "studies",
-    "investigate", "investigates", "investigated", "impact", "impacts",
-    "effect", "effects", "relationship", "role", "potential", "may", "can",
+    "lower", "compared", "using", "based", "study", "studies", "investigate",
+    "investigates", "investigated", "impact", "impacts", "relationship",
+    "role", "potential", "versus", "among", "via", "from", "into",
 }
+
+TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*")
 CLAUSE_SPLIT = re.compile(
     r"\b(?:and|while|whereas|through|via|among|compared with|versus|vs)\b|[,;:]",
     re.IGNORECASE,
 )
-TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*")
 
 
 def extract_keywords(hypothesis, limit=12):
-    """Extract transparent candidate concepts from a hypothesis without an NLP dependency."""
+    """Extract salient scientific terms and phrases without external dependencies."""
     text = " ".join(str(hypothesis or "").split())
     if not text:
         return []
-    normalized = text.lower()
-    tokens = [t.lower() for t in TOKEN.findall(text)]
+
     candidates = []
-    # Preserve scientific identifiers and multi-word noun-like phrases.
-    for match in re.finditer(r"(?<!\w)[a-zA-Z0-9.+-]+(?:\s+[a-zA-Z][a-zA-Z0-9.+-]*){0,3}", text):
-        phrase = " ".join(match.group(0).lower().split()).strip(" .+-")
-        words = phrase.split()
-        if not phrase or all(w in STOPWORDS for w in words) or len(phrase) < 3:
-            continue
-        if len(words) == 1 and (words[0] in STOPWORDS or len(words[0]) < 4):
-            continue
-        if phrase not in candidates:
-            candidates.append(phrase)
-    # Prefer specific phrases; retain salient single scientific terms.
+    # Keep meaningful adjacent word pairs/triples, including scientific tokens such as PM2.5.
+    tokens = [token.lower() for token in TOKEN.findall(text)]
+    for size in (3, 2, 1):
+        for start in range(max(0, len(tokens) - size + 1)):
+            words = tokens[start:start + size]
+            if len(words) != size or all(word in STOPWORDS or len(word) < 3 for word in words):
+                continue
+            if size > 1 and sum(word in STOPWORDS for word in words) > 1:
+                continue
+            phrase = " ".join(words)
+            if phrase not in candidates:
+                candidates.append(phrase)
+
+    # Score phrases by specificity; prefer multi-word scientific concepts.
     scored = []
     for phrase in candidates:
         words = phrase.split()
-        specificity = min(len(words), 4) * 2
-        frequency = normalized.count(phrase)
-        numeric_bonus = 2 if any(ch.isdigit() for ch in phrase) else 0
-        scored.append((specificity + frequency + numeric_bonus, len(words), phrase))
+        score = len(words) * 3 + sum(any(char.isdigit() for char in word) for word in words)
+        score += sum(len(word) >= 8 for word in words)
+        scored.append((score, len(words), phrase))
+
     scored.sort(key=lambda item: (item[0], item[1], len(item[2])), reverse=True)
     selected = []
     for _, _, phrase in scored:
@@ -58,46 +61,46 @@ def extract_keywords(hypothesis, limit=12):
 
 
 def extract_concept_groups(hypothesis):
-    """Split the hypothesis into broad clause-level concepts for query combinations."""
-    clauses = [c.strip(" .") for c in CLAUSE_SPLIT.split(str(hypothesis or "")) if c.strip(" .")]
+    """Create broad, readable concept fragments from hypothesis clauses."""
+    clauses = [part.strip(" .") for part in CLAUSE_SPLIT.split(str(hypothesis or "")) if part.strip(" .")]
     groups = []
     for clause in clauses:
-        words = [w.lower() for w in TOKEN.findall(clause)]
-        useful = [w for w in words if w not in STOPWORDS and len(w) > 2]
-        if useful:
-            phrase = " ".join(useful[:7])
+        words = [
+            word.lower() for word in TOKEN.findall(clause)
+            if word.lower() not in STOPWORDS and len(word) > 2
+        ]
+        if words:
+            phrase = " ".join(words[:8])
             if phrase not in groups:
                 groups.append(phrase)
     return groups[:6]
 
 
 def expand_search_queries(hypothesis, max_queries=6):
-    """Build bounded, diverse search strings while retaining the original hypothesis."""
+    """Generate diverse broad and focused searches while preserving the original query."""
     original = " ".join(str(hypothesis or "").split())
     if not original:
         return []
+
     keywords = extract_keywords(original, limit=12)
     groups = extract_concept_groups(original)
     queries = [original[:500]]
-    # Shorter phrase-level searches improve recall when the full sentence is too restrictive.
-    for group in groups:
-        if len(group) >= 3:
-            queries.append(group[:180])
-    # Pair the most salient concepts to cover exposure/outcome and mechanism/population angles.
-    for i in range(min(len(keywords), 5)):
-        for j in range(i + 1, min(len(keywords), 7)):
-            phrase = f"{keywords[i]} {keywords[j]}"
-            if len(phrase) >= 8:
-                queries.append(phrase[:180])
-            if len(queries) >= max_queries * 3:
-                break
-        if len(queries) >= max_queries * 3:
-            break
-    unique, seen = [], set()
+
+    # Broad clause searches avoid over-constraining the search engine.
+    queries.extend(group[:180] for group in groups)
+
+    # Pair important concepts to cover relationships and mechanisms.
+    for index, first in enumerate(keywords[:6]):
+        for second in keywords[index + 1:8]:
+            if first != second:
+                queries.append(f"{first} {second}"[:180])
+
+    unique = []
+    seen = set()
     for query in queries:
-        key = " ".join(query.casefold().split())
-        if key and key not in seen:
-            seen.add(key)
+        normalized = " ".join(query.casefold().split())
+        if normalized and normalized not in seen:
+            seen.add(normalized)
             unique.append(query)
         if len(unique) >= max(1, min(int(max_queries), 10)):
             break
@@ -105,16 +108,40 @@ def expand_search_queries(hypothesis, max_queries=6):
 
 
 def detect_research_domains(text):
-    """Return content-based research domains; papers may belong to multiple domains."""
+    """Classify content into one or more broad research domains."""
     value = str(text or "").lower()
-    terms = {
-        "Medicine and health": ("clinical", "patient", "disease", "health", "diagnosis", "therapy", "medical", "mortality", "diabetes", "cardiovascular"),
-        "Technology and computer science": ("algorithm", "software", "machine learning", "artificial intelligence", "computer", "network", "cybersecurity", "deep learning", "computational"),
-        "Agriculture and food systems": ("agriculture", "crop", "soil", "livestock", "irrigation", "harvest", "fertilizer", "food security", "plant disease"),
-        "Environmental science": ("environment", "climate", "pollution", "particulate", "ecosystem", "emission", "biodiversity", "air quality"),
-        "Engineering": ("engineering", "mechanical", "electrical", "civil", "materials", "structural", "manufacturing", "robotics"),
-        "Economics and social science": ("economic", "economics", "employment", "labor", "labour", "social", "education", "income", "policy", "survey"),
-        "Biological and life sciences": ("biological", "molecular", "cellular", "genetic", "protein", "organism", "biochemistry", "microbiology"),
+    vocabularies = {
+        "Medicine and health": (
+            "clinical", "patient", "disease", "health", "diagnosis", "therapy",
+            "medical", "mortality", "diabetes", "cardiovascular", "treatment",
+        ),
+        "Technology and computer science": (
+            "algorithm", "software", "machine learning", "artificial intelligence",
+            "computer", "network", "cybersecurity", "deep learning", "computational",
+        ),
+        "Agriculture and food systems": (
+            "agriculture", "crop", "soil", "livestock", "irrigation", "harvest",
+            "fertilizer", "food security", "plant disease",
+        ),
+        "Environmental science": (
+            "environment", "climate", "pollution", "particulate", "ecosystem",
+            "emission", "biodiversity", "air quality",
+        ),
+        "Engineering": (
+            "engineering", "mechanical", "electrical", "civil", "materials",
+            "structural", "manufacturing", "robotics",
+        ),
+        "Economics and social science": (
+            "economic", "economics", "employment", "labor", "labour", "social",
+            "education", "income", "policy", "survey",
+        ),
+        "Biological and life sciences": (
+            "biological", "molecular", "cellular", "genetic", "protein",
+            "organism", "biochemistry", "microbiology",
+        ),
     }
-    matches = [domain for domain, vocabulary in terms.items() if any(term in value for term in vocabulary)]
+    matches = [
+        domain for domain, terms in vocabularies.items()
+        if any(term in value for term in terms)
+    ]
     return matches or ["Cross-disciplinary or domain not identified"]
