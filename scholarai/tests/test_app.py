@@ -10,4 +10,6 @@ def test_homepage_returns_success():
 
     assert response.status_code == 200
     assert b"ScholarAI" in response.data
-    assert b"Analysis functionality is not yet connected." in response.data
+    assert b"Test your research idea before you begin" in response.data
+    assert b'id="research-form"' in response.data
+    assert b"Supporting evidence" in response.data
