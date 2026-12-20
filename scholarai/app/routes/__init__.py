@@ -1,5 +1,7 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, current_app, jsonify, render_template, request
 
+from app.services.investigation import investigate
+from app.services.errors import IntegrationError
 
 main_bp = Blueprint("main", __name__)
 
@@ -7,3 +9,28 @@ main_bp = Blueprint("main", __name__)
 @main_bp.route("/")
 def index():
     return render_template("index.html")
+
+
+@main_bp.post("/api/investigate")
+def investigate_route():
+    payload = request.get_json(silent=True) or {}
+    research_idea = payload.get("research_idea", "")
+
+    if not isinstance(research_idea, str) or not research_idea.strip():
+        return jsonify({"error": "Please enter a research question or hypothesis."}), 400
+
+    if len(research_idea.strip()) > 4000:
+        return jsonify({"error": "Your research idea is too long. Please keep it under 4,000 characters."}), 400
+
+    try:
+        result = investigate(research_idea.strip(), current_app.config)
+        return jsonify(result)
+    except IntegrationError as exc:
+        current_app.logger.warning("Investigation integration error [%s]: %s", exc.code, exc.message)
+        return jsonify({"error": exc.message, "code": exc.code}), exc.status_code
+    except Exception:
+        current_app.logger.exception("Unexpected investigation failure")
+        return jsonify({
+            "error": "The investigation could not be completed because of an unexpected server error.",
+            "code": "INTERNAL_ERROR",
+        }), 500
