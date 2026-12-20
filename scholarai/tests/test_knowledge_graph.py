@@ -59,6 +59,28 @@ def test_knowledge_graph_links_concepts_claims_and_gaps_to_trusted_papers():
                 "paper_titles": ["PM2.5 exposure and inflammation"],
             }
         ],
+        "paper_relationships": [
+            {
+                "source_paper": "PM2.5 exposure and inflammation",
+                "target_paper": "Inflammation and cardiovascular outcomes",
+                "relationship": "extends",
+                "evidence": "The second paper investigates a downstream outcome.",
+                "confidence": "moderate",
+            },
+            {
+                "source_paper": "PM2.5 exposure and inflammation",
+                "target_paper": "A fabricated paper",
+                "relationship": "contradicts",
+                "evidence": "This untrusted citation must be rejected.",
+            },
+        ],
+        "limitations": [
+            {
+                "limitation": "The study design cannot establish causality.",
+                "why_it_matters": "The finding should be interpreted as an association.",
+                "paper_titles": ["PM2.5 exposure and inflammation"],
+            }
+        ],
         "research_gaps": [
             {
                 "gap": "Long-term causal effects remain uncertain.",
@@ -80,7 +102,10 @@ def test_knowledge_graph_links_concepts_claims_and_gaps_to_trusted_papers():
     assert node_types.count("concept") == 2
     assert node_types.count("claim") == 1
     assert node_types.count("research_gap") == 1
-    assert graph["summary"]["connections"] >= 7
+    assert node_types.count("limitation") == 1
+    assert graph["summary"]["paper_relationships"] == 1
+    assert graph["summary"]["limitations"] == 1
+    assert graph["summary"]["connections"] >= 9
 
     all_sources = [
         source["title"]
@@ -92,6 +117,7 @@ def test_knowledge_graph_links_concepts_claims_and_gaps_to_trusted_papers():
         for source in edge.get("sources", [])
     ]
     assert "A fabricated paper that was not retrieved" not in all_sources
+    assert "A fabricated paper" not in all_sources
     assert set(all_sources).issubset({paper["title"] for paper in papers})
 
 
