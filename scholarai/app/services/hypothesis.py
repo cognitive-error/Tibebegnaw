@@ -14,7 +14,7 @@ STOPWORDS = {
     "role", "potential", "versus", "among", "via", "from", "into",
 }
 
-TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*")
+TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*|\\d+(?:\\.\\d+)?")
 CLAUSE_SPLIT = re.compile(
     r"\b(?:and|while|whereas|through|via|among|compared with|versus|vs)\b|[,;:]",
     re.IGNORECASE,
@@ -67,7 +67,7 @@ def extract_concept_groups(hypothesis):
     for clause in clauses:
         words = [
             word.lower() for word in TOKEN.findall(clause)
-            if word.lower() not in STOPWORDS and len(word) > 2
+            if word.lower() not in STOPWORDS and (len(word) > 2 or word.isdigit())
         ]
         if words:
             phrase = " ".join(words[:8])
@@ -93,6 +93,14 @@ def expand_search_queries(hypothesis, max_queries=6):
     for index, first_group in enumerate(groups[:4]):
         for second_group in groups[index + 1:4]:
             queries.append(f"{first_group} {second_group}"[:300])
+
+    # Add curated scientific synonyms when a recognized concept appears in a clause.
+    for group in groups:
+        lower_group = group.lower()
+        for canonical, alternatives in SYNONYMS.items():
+            if canonical in lower_group:
+                for alternative in alternatives:
+                    queries.append(re.sub(re.escape(canonical), alternative, group, flags=re.IGNORECASE)[:180])
 
     # Pair important concepts to cover relationships and mechanisms.
     for index, first in enumerate(keywords[:6]):
