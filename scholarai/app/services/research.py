@@ -124,8 +124,12 @@ def categorize_paper(paper, idea):
             study_type = label
             break
 
+    domains = detect_research_domains(text)
+    categories.extend(f"Domain: {domain}" for domain in domains)
     paper.update({
         "research_categories": categories,
+        "research_domains": domains,
+        "extracted_keywords": extract_keywords(text, limit=10),
         "study_type": study_type,
         "relevance_level": relevance,
         "relevance_score": score,
