@@ -7,6 +7,7 @@ import requests
 from app.services.hypothesis import expand_search_queries
 
 from app.services.errors import IntegrationError
+from app.services.hypothesis import expand_search_queries
 
 
 logger = logging.getLogger(__name__)
