@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ScholarAI</title>
+    <meta
+      name="description"
+      content="Test research ideas against scientific publications, claim by claim."
+    >
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  </head>
+  <body>
+    <main class="container">
+      <header class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>ScholarAI</span>
+      </header>
+
+      <section class="hero">
+        <h1>Test your research idea before you begin</h1>
+        <p class="tagline">
+          Other tools summarize papers. ScholarAI tests your idea against the papers, claim by claim.
+        </p>
+
+        <form id="research-form" class="research-form">
+          <label for="research-idea">Describe your research idea</label>
+          <textarea
+            id="research-idea"
+            name="research_idea"
+            rows="6"
+            placeholder="Enter your research question, hypothesis, or claim..."
+            required
+          ></textarea>
+          <button type="submit">Analyze</button>
+        </form>
+
+        <p id="analysis-status" class="status" role="status" aria-live="polite">
+          Analysis functionality is not yet connected.
+        </p>
+      </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  </body>
+</html>
