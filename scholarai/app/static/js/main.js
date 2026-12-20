@@ -257,6 +257,15 @@ function renderKnowledgeGraph(graph) {
     if (safeGraph.status === "unavailable") {
       noticeElement.textContent = "The AI graph extraction step was unavailable. Retrieved papers are shown, but concept relationships could not be generated. " + noticeElement.textContent;
     }
+    const coverage = safeGraph.coverage || {};
+    if (Number.isFinite(coverage.papers_analyzed)) {
+      noticeElement.textContent += " Graph extraction covered " + coverage.papers_analyzed +
+        " of " + (coverage.papers_with_abstracts ?? coverage.papers_available ?? coverage.papers_analyzed) +
+        " papers with usable abstracts.";
+    }
+    if (safeGraph.status === "partial") {
+      noticeElement.textContent += " Some graph batches failed; interpret the map as incomplete.";
+    }
   }
 
   renderKnowledgeTree(safeGraph);
@@ -530,7 +539,7 @@ function downloadKnowledgeFile(filename, content, mimeType) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function bindKnowledgeGraphControls(graph) {
