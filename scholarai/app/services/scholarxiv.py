@@ -4,6 +4,8 @@ import socket
 
 import requests
 
+from app.services.hypothesis import expand_search_queries
+
 from app.services.errors import IntegrationError
 
 
