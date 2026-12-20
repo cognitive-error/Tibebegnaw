@@ -98,3 +98,57 @@ h2 { margin: 0 0 14px; font-size: 2rem; letter-spacing: -.03em; }
   .graph-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .knowledge-graph-network { height: 400px; }
 }
+
+
+/* Advanced knowledge graph exploration controls */
+.graph-explorer-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) repeat(2, minmax(140px, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fbfcff;
+}
+.graph-explorer-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 750;
+}
+.graph-explorer-controls input,
+.graph-explorer-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: var(--text);
+  font: inherit;
+  font-size: .86rem;
+}
+.graph-export-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.graph-export-actions button,
+.tree-toolbar button { width: auto; padding: 9px 11px; font-size: .78rem; }
+.tree-toolbar { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.tree-branch { display: grid; gap: 8px; margin: 7px 0 0 14px; padding-left: 13px; border-left: 2px solid #dbe3f0; }
+.tree-item { min-width: 0; }
+.tree-item[hidden] { display: none; }
+.tree-item > summary { overflow-wrap: anywhere; }
+.tree-edge-evidence { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #aab9d3; background: #f6f8fc; color: #46536a; font-size: .84rem; }
+.tree-crosslink { color: var(--muted); font-size: .8rem; font-style: italic; }
+.graph-filter-note { margin: 0; color: var(--muted); font-size: .8rem; }
+@media (max-width: 900px) {
+  .graph-explorer-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .graph-export-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .graph-explorer-controls { grid-template-columns: 1fr; }
+  .graph-export-actions { display: grid; grid-template-columns: 1fr; }
+  .graph-export-actions button, .tree-toolbar button { width: 100%; }
+  .tree-toolbar { display: grid; grid-template-columns: 1fr 1fr; }
+}
