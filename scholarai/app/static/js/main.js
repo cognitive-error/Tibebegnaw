@@ -81,8 +81,12 @@ function renderResults(data) {
     "Screening: " + (screening.direct || 0) + " direct, " +
     (screening.partial || 0) + " partial, " + (screening.weak || 0) + " weak. " +
     (sourceNames ? "Sources: " + sourceNames + ". " : "") +
+    (Array.isArray(retrieval.extracted_keywords) && retrieval.extracted_keywords.length
+      ? "Extracted keywords: " + retrieval.extracted_keywords.join(", ") + ". " : "") +
+    (Array.isArray(retrieval.research_domains) && retrieval.research_domains.length
+      ? "Detected research domains: " + retrieval.research_domains.join(", ") + ". " : "") +
     (Array.isArray(retrieval.queries) && retrieval.queries.length
-      ? "Search queries: " + retrieval.queries.join("; ") + ". " : "") +
+      ? "Expanded search queries: " + retrieval.queries.join("; ") + ". " : "") +
     (retrieval.note ? "API note: " + retrieval.note : "");
 
   renderList(supporting, data.supporting_evidence, "No clear supporting evidence was identified.");
