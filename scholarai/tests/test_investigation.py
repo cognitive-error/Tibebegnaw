@@ -1,10 +1,12 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
 from app import create_app
 from app.services.errors import IntegrationError
 from app.services.investigation import investigate
+from app.services.scholarxiv import search_papers
 
 
 class TestConfig:
@@ -18,6 +20,37 @@ class TestConfig:
     GEMINI_MODEL = "gemini-test-model"
     GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     GEMINI_TIMEOUT = 1
+
+
+def test_scholarxiv_uses_documented_papers_api_post():
+    response = Mock()
+    response.status_code = 200
+    response.ok = True
+    response.json.return_value = {"data": [{
+        "title": "A paper", "abstract": "Abstract text",
+        "authors": [{"name": "A. Author"}], "year": 2024,
+        "url": "https://example.org/paper", "doi": "10.0000/example"
+    }]}
+    with patch("app.services.scholarxiv.requests.post", return_value=response) as post:
+        papers = search_papers("research hypothesis", TestConfig.__dict__)
+
+    assert len(papers) == 1
+    assert papers[0]["title"] == "A paper"
+    args, kwargs = post.call_args
+    assert args[0] == "https://scholarxiv.com/api/v1/papers/search"
+    assert kwargs["json"]["searchFilterString"] == {"ti": "research hypothesis"}
+    assert kwargs["json"]["maxResults"] == 5
+    assert kwargs["headers"]["Authorization"] == "Bearer test-scholar-key"
+
+
+def test_scholarxiv_dns_error_is_classified():
+    with patch(
+        "app.services.scholarxiv.requests.post",
+        side_effect=requests.exceptions.ConnectionError("NameResolutionError: getaddrinfo failed"),
+    ):
+        with pytest.raises(IntegrationError) as error:
+            search_papers("research hypothesis", TestConfig.__dict__)
+    assert error.value.code == "SCHOLARXIV_DNS_ERROR"
 
 
 def test_investigate_combines_retrieval_and_analysis():
