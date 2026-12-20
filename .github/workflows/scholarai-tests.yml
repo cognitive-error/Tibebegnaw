@@ -6,9 +6,11 @@ on:
     branches:
       - main
       - fix/scholarxiv-gemini-integration
+      - feat/research-retrieval-improvements
   pull_request:
     branches:
       - main
+      - fix/scholarxiv-gemini-integration
 
 jobs:
   test:
