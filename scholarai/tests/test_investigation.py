@@ -56,6 +56,7 @@ def test_build_search_queries_expands_complex_hypothesis():
     assert len(queries) >= 3
     assert any("pm2.5" in query and "cardiovascular" in query for query in queries)
     assert any("diabetes" in query for query in queries)
+    assert any("fine particulate matter" in query.lower() for query in queries)
 
 
 def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
