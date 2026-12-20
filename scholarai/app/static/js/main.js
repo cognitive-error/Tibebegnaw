@@ -536,6 +536,18 @@ function applyKnowledgeGraphFilters() {
     });
   }
 
+  document.querySelectorAll(".evidence-paper-detail").forEach(card => {
+    const stanceValue = (card.dataset.stance || "").toLowerCase();
+    const stanceMatch = stance === "all" || stanceValue === stance || (stance === "mixed" && stanceValue.includes("mixed")) || (stance === "unclear" && stanceValue.includes("inconclusive"));
+    const textMatch = !search || card.textContent.toLowerCase().includes(search);
+    const typeMatch = type === "all" || type === "paper" || type === "claim";
+    card.hidden = !(stanceMatch && textMatch && typeMatch);
+  });
+  document.querySelectorAll(".kg-gap-card").forEach(card => {
+    const typeMatch = type === "all" || type === "research_gap" || type === "limitation";
+    card.hidden = !typeMatch || (!!search && !card.textContent.toLowerCase().includes(search));
+  });
+
   const tree = document.querySelector("#knowledge-graph-tree");
   if (tree) {
     function filterBranch(details) {
@@ -619,6 +631,7 @@ renderKnowledgeGraph = function(graph) {
 function createEvidencePaperCard(source, stance, explanation) {
   const details = document.createElement("details");
   details.className = "evidence-paper-detail";
+  details.dataset.stance = stance.toLowerCase();
   const summary = document.createElement("summary");
   summary.textContent = source.title || "Paper title unavailable";
   details.append(summary);
@@ -668,7 +681,8 @@ function renderEvidenceExplorer(graph) {
   }
   for (const node of nodes.filter(n => n.type === "research_gap" || n.type === "limitation")) {
     const target = node.type === "research_gap" ? groups.gaps : groups.limitations;
-    const card = document.createElement("article"); card.className = "evidence-card";
+    const card = document.createElement("article"); card.className = "evidence-card kg-gap-card";
+    card.dataset.nodeType = node.type;
     card.append(makeText("h4", "", node.label));
     if (node.description) card.append(makeText("p", "", node.description));
     appendSourceLinks(card, node.sources || []);
