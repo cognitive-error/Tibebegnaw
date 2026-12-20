@@ -86,13 +86,13 @@ def expand_search_queries(hypothesis, max_queries=6):
     groups = extract_concept_groups(original)
     queries = [original[:500]]
 
-    # Broad clause searches avoid over-constraining the search engine.
-    queries.extend(group[:180] for group in groups)
+    # Reserve slots for at least one relationship query and synonym variant.
+    group_budget = max(1, min(len(groups), max(1, int(max_queries) - 3)))
+    queries.extend(group[:180] for group in groups[:group_budget])
 
-    # Combine distinct clauses to preserve the key relationship (e.g. exposure + outcome).
-    for index, first_group in enumerate(groups[:4]):
-        for second_group in groups[index + 1:4]:
-            queries.append(f"{first_group} {second_group}"[:300])
+    # Preserve the main relationship between the first two distinct clauses.
+    if len(groups) >= 2:
+        queries.append(f"{groups[0]} {groups[1]}"[:300])
 
     # Add curated scientific synonyms when a recognized concept appears in a clause.
     for group in groups:
@@ -100,9 +100,16 @@ def expand_search_queries(hypothesis, max_queries=6):
         for canonical, alternatives in SYNONYMS.items():
             if canonical in lower_group:
                 for alternative in alternatives:
-                    queries.append(re.sub(re.escape(canonical), alternative, group, flags=re.IGNORECASE)[:180])
+                    queries.append(
+                        re.sub(re.escape(canonical), alternative, group, flags=re.IGNORECASE)[:180]
+                    )
 
-    # Pair important concepts to cover relationships and mechanisms.
+    # Add further concept combinations if query slots remain.
+    for index, first_group in enumerate(groups[:4]):
+        for second_group in groups[index + 2:4]:
+            queries.append(f"{first_group} {second_group}"[:300])
+
+    # Pair salient extracted terms as a final fallback for single-clause hypotheses.
     for index, first in enumerate(keywords[:6]):
         for second in keywords[index + 1:8]:
             if first != second:
