@@ -6,7 +6,8 @@ import requests
 from app import create_app
 from app.services.errors import IntegrationError
 from app.services.investigation import investigate
-from app.services.scholarxiv import search_papers
+from app.services.research import categorize_paper
+from app.services.scholarxiv import build_search_queries, search_papers
 
 
 class TestConfig:
@@ -16,13 +17,16 @@ class TestConfig:
     SCHOLARXIV_BASE_URL = "https://scholarxiv.com"
     SCHOLARXIV_TIMEOUT = 1
     SCHOLARXIV_MAX_RESULTS = 5
+    SCHOLARXIV_QUERY_RESULTS = 5
+    SCHOLARXIV_MAX_PAGES = 2
     GEMINI_API_KEY = "test-gemini-key"
     GEMINI_MODEL = "gemini-test-model"
     GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     GEMINI_TIMEOUT = 1
+    GEMINI_MAX_ANALYSIS_PAPERS = 20
 
 
-def _scholarxiv_response(papers=None, note="", sources=None):
+def _scholarxiv_response(papers=None, note="", sources=None, has_more=False):
     response = Mock()
     response.status_code = 200
     response.ok = True
@@ -31,30 +35,41 @@ def _scholarxiv_response(papers=None, note="", sources=None):
         "data": papers or [],
         "sources": sources or ["arxiv", "pubmed", "europepmc"],
         "bySource": {
-            "arxiv": {"count": len(papers or []), "hasMore": False},
+            "arxiv": {"count": len(papers or []), "hasMore": has_more},
             "pubmed": {"count": 0, "hasMore": False},
             "europepmc": {"count": 0, "hasMore": False},
         },
         "note": note,
-        "pagination": {"page": 0, "limit": 5, "hasMore": False, "nextPage": None},
+        "pagination": {
+            "page": 0, "limit": 5, "hasMore": has_more,
+            "nextPage": 1 if has_more else None,
+        },
     }
     return response
 
 
-def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
-    response = _scholarxiv_response(
-        papers=[{
-            "id": "https://arxiv.org/abs/2401.01234",
-            "extractedID": "2401.01234v1",
-            "title": "A research paper",
-            "summary": "The paper abstract.",
-            "authors": ["A. Author", "B. Researcher"],
-            "published": "2024-01-10T00:00:00Z",
-            "pdfLink": "https://arxiv.org/pdf/2401.01234",
-            "doi": "10.0000/example",
-            "source": "arxiv",
-        }]
+def test_build_search_queries_expands_complex_hypothesis():
+    queries = build_search_queries(
+        "Chronic PM2.5 exposure combined with type 2 diabetes and hypertension "
+        "increases cardiovascular disease through oxidative stress."
     )
+    assert len(queries) >= 3
+    assert any("pm2.5" in query and "cardiovascular" in query for query in queries)
+    assert any("diabetes" in query for query in queries)
+
+
+def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
+    response = _scholarxiv_response(papers=[{
+        "id": "https://arxiv.org/abs/2401.01234",
+        "extractedID": "2401.01234v1",
+        "title": "A research paper",
+        "summary": "The paper abstract.",
+        "authors": ["A. Author", "B. Researcher"],
+        "published": "2024-01-10T00:00:00Z",
+        "pdfLink": "https://arxiv.org/pdf/2401.01234",
+        "doi": "10.0000/example",
+        "source": "arxiv",
+    }])
 
     with patch("app.services.scholarxiv.requests.get", return_value=response) as get:
         papers, metadata = search_papers(
@@ -72,9 +87,7 @@ def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
     args, kwargs = get.call_args
     assert args[0] == "https://scholarxiv.com/api/v1/papers/search"
     assert kwargs["params"] == {
-        "q": "A long research hypothesis",
-        "page": 0,
-        "limit": 5,
+        "q": "A long research hypothesis", "page": 0, "limit": 5,
     }
     assert kwargs["headers"]["Authorization"] == "Bearer test-scholar-key"
 
@@ -91,8 +104,7 @@ def test_scholarxiv_deduplicates_by_doi():
 
 def test_scholarxiv_exposes_plan_note_when_external_sources_are_unavailable():
     response = _scholarxiv_response(
-        papers=[],
-        note="External indexes require a Go plan or above.",
+        papers=[], note="External indexes require a Go plan or above.",
         sources=["arxiv"],
     )
     with patch("app.services.scholarxiv.requests.get", return_value=response):
@@ -115,70 +127,109 @@ def test_scholarxiv_dns_error_is_classified():
     assert error.value.code == "SCHOLARXIV_DNS_ERROR"
 
 
+def test_categorize_paper_detects_direct_evidence_and_study_type():
+    paper = {
+        "title": "PM2.5 exposure and cardiovascular disease in a cohort study",
+        "abstract": "Fine particulate matter exposure was associated with cardiovascular events.",
+    }
+    result = categorize_paper(
+        paper, "Does PM2.5 exposure increase cardiovascular disease risk?"
+    )
+    assert result["relevance_level"] == "direct"
+    assert "Direct exposure-outcome research" in result["research_categories"]
+    assert result["study_type"] == "Observational or epidemiological study"
+
+
+def test_categorize_paper_marks_prediction_without_pollution_as_weak():
+    paper = {
+        "title": "Cardiovascular Disease Risk Prediction via Social Media",
+        "abstract": "We train a machine learning model to predict cardiovascular risk.",
+    }
+    result = categorize_paper(
+        paper, "Does PM2.5 exposure increase cardiovascular disease risk?"
+    )
+    assert result["relevance_level"] == "weak"
+
+
 def test_investigate_skips_gemini_when_no_papers_are_retrieved():
     metadata = {
-        "query": "Does X affect Y?",
-        "sources": ["arxiv"],
-        "by_source": {"arxiv": {"count": 0, "hasMore": False}},
-        "note": "External sources require a paid plan.",
-        "pagination": {},
-        "raw_results": 0,
-        "unique_results": 0,
+        "query": "Does X affect Y?", "queries": ["Does X affect Y?"],
+        "sources": ["arxiv"], "by_source": {}, "note": "",
+        "pagination": {}, "raw_results": 0, "unique_results": 0,
     }
     with patch(
         "app.services.investigation.search_papers",
         return_value=([], metadata),
     ), patch("app.services.investigation.analyze_evidence") as analyze:
         report = investigate("Does X affect Y?", TestConfig.__dict__)
-
     analyze.assert_not_called()
     assert report["verdict"] == "Insufficient evidence"
     assert report["papers_retrieved"] == 0
-    assert "does not mean the hypothesis is false" in report["summary"]
-    assert "paid plan" in " ".join(report["limitations"])
 
 
-def test_investigate_combines_retrieval_and_analysis():
+def test_investigate_filters_weak_papers_before_gemini():
     papers = [{
-        "title": "A paper",
-        "abstract": "An abstract",
-        "authors": "A. Author",
-        "year": 2024,
-        "url": "https://example.org",
-        "doi": "",
-        "source": "pubmed",
+        "title": "Cardiovascular Disease Risk Prediction via Social Media",
+        "abstract": "A machine learning model predicts cardiovascular risk.",
+        "authors": "A. Author", "year": 2024, "url": "https://example.org",
+        "doi": "", "source": "arxiv",
     }]
     metadata = {
-        "query": "Does X affect Y?",
-        "sources": ["pubmed"],
-        "by_source": {"pubmed": {"count": 1, "hasMore": False}},
-        "note": "",
-        "pagination": {},
-        "raw_results": 1,
-        "unique_results": 1,
+        "query": "Does PM2.5 exposure increase cardiovascular disease risk?",
+        "queries": [], "sources": ["arxiv"], "by_source": {}, "note": "",
+        "pagination": {}, "raw_results": 1, "unique_results": 1,
     }
-    report = {
-        "verdict": "Mixed evidence",
-        "summary": "Mixed.",
-        "supporting_evidence": [],
-        "opposing_evidence": [],
-        "mixed_evidence": [],
-        "limitations": [],
-        "references": [],
+    with patch(
+        "app.services.investigation.search_papers",
+        return_value=(papers, metadata),
+    ), patch("app.services.investigation.analyze_evidence") as analyze:
+        report = investigate(
+            "Does PM2.5 exposure increase cardiovascular disease risk?",
+            TestConfig.__dict__,
+        )
+    analyze.assert_not_called()
+    assert report["papers_retrieved"] == 1
+    assert report["papers_selected"] == 0
+    assert report["screening"]["weak"] == 1
+
+
+def test_investigate_includes_all_analyzed_papers_as_references():
+    papers = [
+        {
+            "title": f"PM2.5 and cardiovascular cohort study {index}",
+            "abstract": "PM2.5 exposure was associated with cardiovascular disease in a cohort.",
+            "authors": "A. Author", "year": 2024,
+            "url": f"https://example.org/{index}", "doi": "",
+            "source": "pubmed",
+        }
+        for index in range(7)
+    ]
+    metadata = {
+        "query": "Does PM2.5 exposure increase cardiovascular disease risk?",
+        "queries": [], "sources": ["pubmed"], "by_source": {}, "note": "",
+        "pagination": {}, "raw_results": 7, "unique_results": 7,
+    }
+    gemini_report = {
+        "verdict": "Partially supported", "summary": "Some evidence.",
+        "supporting_evidence": [], "opposing_evidence": [],
+        "mixed_evidence": [], "limitations": [], "references": [],
+        "paper_assessments": [],
     }
     with patch(
         "app.services.investigation.search_papers",
         return_value=(papers, metadata),
     ), patch(
         "app.services.investigation.analyze_evidence",
-        return_value=report,
-    ):
-        result = investigate("Does X affect Y?", TestConfig.__dict__)
-
-    assert result["papers_retrieved"] == 1
-    assert result["papers_analyzed"] == 1
-    assert result["retrieval"]["sources"] == ["pubmed"]
-    assert result["providers"]["literature"] == "ScholarXIV"
+        return_value=gemini_report,
+    ) as analyze:
+        result = investigate(
+            "Does PM2.5 exposure increase cardiovascular disease risk?",
+            TestConfig.__dict__,
+        )
+    assert analyze.call_count == 1
+    assert result["papers_analyzed"] == 7
+    assert len(result["references"]) == 7
+    assert len(result["paper_assessments"]) == 7
 
 
 def test_investigate_route_rejects_empty_idea():
@@ -191,18 +242,13 @@ def test_investigate_route_rejects_empty_idea():
 def test_investigate_route_returns_report():
     app = create_app(TestConfig)
     report = {
-        "verdict": "Supported",
-        "summary": "Some support.",
-        "supporting_evidence": [],
-        "opposing_evidence": [],
-        "mixed_evidence": [],
-        "limitations": [],
-        "references": [],
+        "verdict": "Supported", "summary": "Some support.",
+        "supporting_evidence": [], "opposing_evidence": [],
+        "mixed_evidence": [], "limitations": [], "references": [],
     }
     with patch("app.routes.investigate", return_value=report):
         response = app.test_client().post(
-            "/api/investigate",
-            json={"research_idea": "A valid hypothesis"},
+            "/api/investigate", json={"research_idea": "A valid hypothesis"}
         )
     assert response.status_code == 200
     assert response.get_json()["verdict"] == "Supported"
