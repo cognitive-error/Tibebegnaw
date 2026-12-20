@@ -13,7 +13,7 @@ class TestConfig:
     TESTING = True
     SECRET_KEY = "test"
     SCHOLARXIV_API_KEY = "test-scholar-key"
-    SCHOLARXIV_BASE_URL = "https://scholarxiv.com"
+    SCHOLARXIV_BASE_URL = "https://www.scholarxiv.com"
     SCHOLARXIV_TIMEOUT = 1
     SCHOLARXIV_MAX_RESULTS = 5
     GEMINI_API_KEY = "test-gemini-key"
@@ -37,7 +37,7 @@ def test_scholarxiv_uses_documented_papers_api_post():
     assert len(papers) == 1
     assert papers[0]["title"] == "A paper"
     args, kwargs = post.call_args
-    assert args[0] == "https://scholarxiv.com/api/v1/papers/search"
+    assert args[0] == "https://www.scholarxiv.com/api/v1/papers/search"
     assert kwargs["json"]["searchFilterString"] == {"ti": "research hypothesis"}
     assert kwargs["json"]["maxResults"] == 5
     assert kwargs["headers"]["Authorization"] == "Bearer test-scholar-key"
