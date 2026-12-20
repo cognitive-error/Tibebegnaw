@@ -63,8 +63,40 @@
               <button type="button" id="graph-fit" class="secondary-button">Fit map</button>
             </div>
           </div>
+          <div class="graph-explorer-controls">
+            <label>Search the map
+              <input id="knowledge-search" type="search" placeholder="Find a concept, claim, or paper…" autocomplete="off">
+            </label>
+            <label>Node type
+              <select id="knowledge-type-filter">
+                <option value="all">All node types</option>
+                <option value="concept">Concepts</option>
+                <option value="claim">Claims</option>
+                <option value="paper">Papers</option>
+                <option value="research_gap">Research gaps</option>
+                <option value="limitation">Limitations</option>
+              </select>
+            </label>
+            <label>Evidence stance
+              <select id="knowledge-stance-filter">
+                <option value="all">All evidence</option>
+                <option value="supporting">Supporting</option>
+                <option value="opposing">Opposing</option>
+                <option value="mixed">Mixed</option>
+                <option value="unclear">Unclear</option>
+              </select>
+            </label>
+            <div class="graph-export-actions">
+              <button type="button" id="graph-export-json" class="secondary-button">Export JSON</button>
+              <button type="button" id="graph-export-csv" class="secondary-button">Export connections CSV</button>
+            </div>
+          </div>
           <div id="knowledge-graph-stats" class="graph-stats" aria-live="polite"></div>
           <div id="knowledge-graph-network" class="knowledge-graph-network" role="img" aria-label="Interactive scientific knowledge network"></div>
+          <div class="tree-toolbar">
+            <button type="button" id="tree-expand-all" class="secondary-button">Expand all branches</button>
+            <button type="button" id="tree-collapse-all" class="secondary-button">Collapse all branches</button>
+          </div>
           <div id="knowledge-graph-tree" class="knowledge-graph-tree" hidden></div>
           <aside id="knowledge-node-details" class="knowledge-node-details" aria-live="polite">
             <strong>Explore the map</strong>
