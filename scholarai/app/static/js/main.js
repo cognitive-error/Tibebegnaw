@@ -146,7 +146,7 @@ function appendSourceLinks(container, sources) {
   for (const source of sources) {
     if (!source || !source.title) continue;
     const item = document.createElement("li");
-    if (source.url && /^https?:\\/\\//i.test(source.url)) {
+    if (source.url && (source.url.startsWith("https://") || source.url.startsWith("http://"))) {
       const link = document.createElement("a");
       link.href = source.url;
       link.target = "_blank";
