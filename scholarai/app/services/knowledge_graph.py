@@ -56,6 +56,9 @@ def _trusted_sources(titles, paper_map):
             "year": str(paper.get("year") or ""),
             "url": paper.get("url", ""),
             "doi": paper.get("doi", ""),
+            "journal": paper.get("journal", paper.get("journal_title", "")),
+            "abstract": paper.get("abstract", ""),
+            "study_type": paper.get("study_type", ""),
         })
     return sources
 
@@ -135,6 +138,7 @@ def assemble_knowledge_graph(idea, papers, analysis):
             authors=paper.get("authors", ""),
             url=paper.get("url", ""),
             doi=paper.get("doi", ""),
+            journal=paper.get("journal", paper.get("journal_title", "")),
             relevance_level=paper.get("relevance_level", ""),
             study_type=paper.get("study_type", ""),
         )
