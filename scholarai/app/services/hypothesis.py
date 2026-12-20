@@ -14,7 +14,7 @@ STOPWORDS = {
     "role", "potential", "versus", "among", "via", "from", "into",
 }
 
-TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*|\\d+(?:\\.\\d+)?")
+TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*|\d+(?:\.\d+)?")
 CLAUSE_SPLIT = re.compile(
     r"\b(?:and|while|whereas|through|via|among|compared with|versus|vs)\b|[,;:]",
     re.IGNORECASE,
