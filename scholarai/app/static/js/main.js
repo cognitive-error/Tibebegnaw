@@ -19,7 +19,7 @@ function renderList(container, items, emptyMessage) {
 
   for (const item of items) {
     const card = makeText("article", "evidence-card", "");
-    const title = item.title || item.name || "Untitled source";
+    const title = item.title || item.name || "Untitled paper";
     card.append(makeText("h4", "", title));
     if (item.authors) card.append(makeText("p", "muted", item.authors));
     if (item.summary || item.abstract || item.reason) {
@@ -40,6 +40,7 @@ function renderList(container, items, emptyMessage) {
 function renderResults(data) {
   const summary = document.querySelector("#result-summary");
   const verdict = document.querySelector("#result-verdict");
+  const retrievalStatus = document.querySelector("#retrieval-status");
   const supporting = document.querySelector("#supporting-evidence");
   const opposing = document.querySelector("#opposing-evidence");
   const mixed = document.querySelector("#mixed-evidence");
@@ -49,6 +50,16 @@ function renderResults(data) {
   summary.textContent = data.summary || "The investigation is complete.";
   verdict.textContent = data.verdict || "Inconclusive";
   verdict.dataset.verdict = (data.verdict || "inconclusive").toLowerCase();
+
+  const retrieval = data.retrieval || {};
+  const sourceNames = Array.isArray(retrieval.sources) ? retrieval.sources.join(", ") : "";
+  const retrieved = Number.isFinite(data.papers_retrieved) ? data.papers_retrieved : 0;
+  const analyzed = Number.isFinite(data.papers_analyzed) ? data.papers_analyzed : 0;
+  retrievalStatus.textContent =
+    `Retrieved ${retrieved} paper(s); analyzed ${analyzed} abstract(s).` +
+    (sourceNames ? ` Sources searched: ${sourceNames}.` : "") +
+    (retrieval.note ? ` API note: ${retrieval.note}` : "");
+
   renderList(supporting, data.supporting_evidence, "No clear supporting evidence was identified.");
   renderList(opposing, data.opposing_evidence, "No clear opposing evidence was identified.");
   renderList(mixed, data.mixed_evidence, "No mixed or inconclusive evidence was identified.");
@@ -70,7 +81,7 @@ if (researchForm && statusMessage) {
 
     submitButton.disabled = true;
     submitButton.textContent = "Investigating…";
-    statusMessage.textContent = "Searching ScholarXIV for relevant research, then asking Gemini to evaluate the evidence…";
+    statusMessage.textContent = "Searching ScholarXIV's enabled research sources, then asking Gemini to evaluate the retrieved abstracts…";
     resultsSection.hidden = true;
 
     try {
@@ -86,7 +97,7 @@ if (researchForm && statusMessage) {
       }
 
       renderResults(data);
-      statusMessage.textContent = "Investigation completed. Review the evidence and limitations below.";
+      statusMessage.textContent = "Investigation completed. Review the evidence, retrieval coverage, and limitations below.";
     } catch (error) {
       statusMessage.textContent = error.message || "Could not complete the investigation. Please try again.";
     } finally {
