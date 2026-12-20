@@ -1,4 +1,5 @@
 from app.services.gemini import analyze_evidence
+from app.services.knowledge_graph import analyze_knowledge_graph, assemble_knowledge_graph
 from app.services.research import categorize_paper
 from app.services.scholarxiv import search_papers
 
@@ -49,6 +50,7 @@ def _empty_report(idea, retrieval, papers, message):
         "screening": _screening_summary(papers),
         "retrieval": retrieval,
         "providers": {"literature": "ScholarXIV", "analysis": "Google Gemini"},
+        "knowledge_graph": assemble_knowledge_graph(idea, papers, {}),
     }
 
 
@@ -105,6 +107,17 @@ def investigate(idea, config):
     report["research_idea"] = idea
     report["retrieval"] = retrieval
     report["screening"] = _screening_summary(papers)
+
+    # Build the graph from the same screened papers; graph failure must not
+    # invalidate an otherwise successful evidence investigation.
+    try:
+        report["knowledge_graph"] = analyze_knowledge_graph(idea, selected, config)
+        report["knowledge_graph"]["status"] = "ready"
+    except IntegrationError as exc:
+        logger_message = f"Knowledge graph unavailable ({exc.code}): {exc.message}"
+        report["knowledge_graph"] = assemble_knowledge_graph(idea, selected, {})
+        report["knowledge_graph"]["status"] = "unavailable"
+        report.setdefault("limitations", []).append(logger_message)
 
     # Every paper sent to Gemini is listed, even if Gemini only cites a subset
     # in its supporting/opposing/mixed evidence sections.
