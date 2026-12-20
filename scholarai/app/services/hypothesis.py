@@ -14,7 +14,7 @@ STOPWORDS = {
     "effect", "effects", "relationship", "role", "potential", "may", "can",
 }
 CLAUSE_SPLIT = re.compile(
-    r"\\b(?:and|while|whereas|through|via|among|compared with|versus|vs)\\b|[,;:]",
+    r"\b(?:and|while|whereas|through|via|among|compared with|versus|vs)\b|[,;:]",
     re.IGNORECASE,
 )
 TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9.+-]*")
@@ -29,7 +29,7 @@ def extract_keywords(hypothesis, limit=12):
     tokens = [t.lower() for t in TOKEN.findall(text)]
     candidates = []
     # Preserve scientific identifiers and multi-word noun-like phrases.
-    for match in re.finditer(r"(?<!\\w)[a-zA-Z0-9.+-]+(?:\\s+[a-zA-Z][a-zA-Z0-9.+-]*){0,3}", text):
+    for match in re.finditer(r"(?<!\w)[a-zA-Z0-9.+-]+(?:\s+[a-zA-Z][a-zA-Z0-9.+-]*){0,3}", text):
         phrase = " ".join(match.group(0).lower().split()).strip(" .+-")
         words = phrase.split()
         if not phrase or all(w in STOPWORDS for w in words) or len(phrase) < 3:
