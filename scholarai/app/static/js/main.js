@@ -298,6 +298,9 @@ function renderKnowledgeGraph(graph) {
         url: node.url || "",
         year: node.year || "",
         authors: node.authors || "",
+        journal: node.journal || "",
+        doi: node.doi || "",
+        abstract: node.description || "",
       },
     })),
     ...edges.map(edge => ({
@@ -419,6 +422,7 @@ function renderKnowledgeTree(graph) {
     details.dataset.nodeId = node.id;
     details.dataset.nodeType = node.type || "other";
     details.dataset.stance = node.stance || "";
+    details.dataset.edgeId = edge.id || "";
     const summary = document.createElement("summary");
     const relation = (edge.relation || "related_to").replaceAll("_", " ");
     summary.textContent = relation + " → " + node.label;
@@ -467,6 +471,16 @@ function renderKnowledgeTree(graph) {
   for (const edge of outgoing.get(root.id) || []) renderBranch(rootBranch, edge, new Set([root.id]), 1);
   tree.append(rootBranch);
 
+  tree.querySelectorAll(".tree-item > summary").forEach(summary => {
+    summary.addEventListener("click", () => {
+      const details = summary.parentElement;
+      const node = nodeMap.get(details.dataset.nodeId);
+      const edge = edges.find(item => item.id === details.dataset.edgeId);
+      if (edge) showKnowledgeDetails(edge, true);
+      else if (node) showKnowledgeDetails(node, false);
+    });
+  });
+
   const disconnected = nodes.filter(node => !visited.has(node.id));
   if (disconnected.length) {
     const section = document.createElement("section");
@@ -498,7 +512,8 @@ function applyKnowledgeGraphFilters() {
       const data = node.data();
       const typeMatch = type === "all" || data.type === type;
       const stanceMatch = stance === "all" || data.stance === stance;
-      const searchMatch = !search || (String(data.label || "") + " " + String(data.description || "")).toLowerCase().includes(search);
+      const sourceText = (data.sources || []).map(source => [source.title, source.authors, source.year].join(" ")).join(" ");
+      const searchMatch = !search || (String(data.label || "") + " " + String(data.description || "") + " " + sourceText).toLowerCase().includes(search);
       return typeMatch && stanceMatch && searchMatch;
     });
     const visibleIds = new Set(matches.map(node => node.id()));
@@ -624,6 +639,7 @@ function renderEvidenceExplorer(graph) {
   const groups = {
     supporting: document.querySelector("#kg-supporting-papers"),
     opposing: document.querySelector("#kg-opposing-papers"),
+    mixed: document.querySelector("#kg-mixed-papers"),
     gaps: document.querySelector("#kg-research-gaps"),
     limitations: document.querySelector("#kg-limitations"),
   };
@@ -638,15 +654,15 @@ function renderEvidenceExplorer(graph) {
   const seen = { supporting: new Set(), opposing: new Set() };
   for (const claim of nodes.filter(node => node.type === "claim")) {
     const stance = ["supporting", "opposing"].includes(claim.stance) ? claim.stance : "mixed / inconclusive";
-    if (claim.stance === "supporting" || claim.stance === "opposing") {
-      for (const source of claim.sources || []) {
-        const key = String(source.title || "").toLowerCase();
-        if (!key || seen[claim.stance].has(key)) continue;
-        seen[claim.stance].add(key);
-        groups[claim.stance].append(createEvidencePaperCard(source, stance, claim.description));
-      }
+    const targetKey = claim.stance === "supporting" || claim.stance === "opposing" ? claim.stance : "mixed";
+    for (const source of claim.sources || []) {
+      const key = String(source.title || "").toLowerCase();
+      if (!key || seen[targetKey]?.has(key)) continue;
+      seen[targetKey]?.add(key);
+      groups[targetKey].append(createEvidencePaperCard(source, stance, claim.description));
     }
   }
+  if (!groups.mixed.children.length) groups.mixed.append(makeText("p", "muted", "No mixed or inconclusive paper-linked claims were extracted."));
   for (const key of ["supporting", "opposing"]) {
     if (!groups[key].children.length) groups[key].append(makeText("p", "muted", "No paper-linked " + key + " claims were extracted."));
   }
@@ -674,7 +690,8 @@ function showKnowledgeStatDetails(kind, label) {
   let selected = [];
   if (kind === "nodes") selected = nodes;
   else if (kind === "connections") selected = edges;
-  else if (kind === "papers" || kind === "paper_links") selected = nodes.filter(n => n.type === "paper");
+  else if (kind === "papers") selected = nodes.filter(n => n.type === "paper");
+  else if (kind === "paper_links") selected = edges.filter(e => ["corroborates", "contradicts", "extends", "replicates", "uses_similar_method", "studies_different_population", "contextualizes"].includes(e.relation));
   else if (kind === "concepts") selected = nodes.filter(n => n.type === "concept");
   else if (kind === "claims") selected = nodes.filter(n => n.type === "claim");
   else if (kind === "research_gaps") selected = nodes.filter(n => n.type === "research_gap");
