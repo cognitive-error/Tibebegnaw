@@ -1,12 +1,39 @@
 import logging
+import math
 import socket
 
 import requests
+
+from app.services.hypothesis import (
+    detect_research_domains,
+    expand_search_queries,
+    extract_concept_groups,
+    extract_keywords,
+)
 
 from app.services.errors import IntegrationError
 
 
 logger = logging.getLogger(__name__)
+
+
+SEARCH_CONCEPTS = {
+    "exposure": (
+        "pm2.5", "pm 2.5", "fine particulate matter", "particulate matter",
+        "air pollution",
+    ),
+    "outcome": (
+        "cardiovascular disease", "cardiovascular", "heart disease",
+        "coronary heart", "stroke", "mortality",
+    ),
+    "risk_factor": (
+        "type 2 diabetes", "diabetes", "hypertension", "high blood pressure",
+    ),
+    "mechanism": (
+        "systemic inflammation", "inflammation", "oxidative stress",
+        "endothelial dysfunction",
+    ),
+}
 
 
 def _network_error(exc, service):
@@ -19,10 +46,8 @@ def _network_error(exc, service):
         )
     if isinstance(exc, requests.exceptions.ConnectionError):
         dns_terms = (
-            "name or service not known",
-            "getaddrinfo failed",
-            "nameresolutionerror",
-            "temporary failure in name resolution",
+            "name or service not known", "getaddrinfo failed",
+            "nameresolutionerror", "temporary failure in name resolution",
         )
         if any(term in detail for term in dns_terms) or isinstance(
             exc.__cause__, socket.gaierror
@@ -83,12 +108,7 @@ def _normalize_paper(paper):
     return {
         "paper_id": paper.get("extractedID") or paper.get("externalID") or paper.get("id") or "",
         "title": title.strip(),
-        "abstract": (
-            paper.get("summary")
-            or paper.get("abstract")
-            or paper.get("description")
-            or ""
-        ),
+        "abstract": paper.get("summary") or paper.get("abstract") or paper.get("description") or "",
         "authors": _normalize_authors(paper.get("authors")),
         "year": year,
         "published": published,
@@ -106,100 +126,41 @@ def _normalize_paper(paper):
 def _deduplicate_papers(papers):
     unique = []
     seen = set()
-
     for paper in papers:
         doi = str(paper.get("doi") or "").strip().lower()
         paper_id = str(paper.get("paper_id") or "").strip().lower()
         normalized_title = " ".join(paper["title"].casefold().split())
-
         key = (
-            f"doi:{doi}" if doi
-            else f"id:{paper_id}" if paper_id
-            else f"title:{normalized_title}"
+            f"doi:{doi}" if doi else
+            f"id:{paper_id}" if paper_id else
+            f"title:{normalized_title}"
         )
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(paper)
-
+        if key not in seen:
+            seen.add(key)
+            unique.append(paper)
     return unique
 
 
-def search_papers(idea, config, include_metadata=False):
-    """
-    Search ScholarXIV's federated Papers API.
+def build_search_queries(idea):
+    """Expand any scientific hypothesis into bounded, diverse ScholarXIV queries."""
+    return expand_search_queries(idea, max_queries=6)
 
-    The GET q= endpoint searches every source enabled for the API key.
-    The old fielded POST ti= endpoint searched only ScholarXIV's arXiv
-    database, which is too narrow for medical and clinical hypotheses.
 
-    Set include_metadata=True to also receive source coverage, API notes,
-    and pagination details.
-    """
-    api_key = config.get("SCHOLARXIV_API_KEY")
-    if not api_key:
-        raise IntegrationError(
-            "SCHOLARXIV_NOT_CONFIGURED",
-            "ScholarXIV is not configured. Add SCHOLARXIV_API_KEY to your server environment.",
-            503,
-        )
-
-    query = idea.strip() if isinstance(idea, str) else ""
-    if not query:
-        raise IntegrationError(
-            "SCHOLARXIV_EMPTY_QUERY",
-            "Enter a research question or hypothesis before searching.",
-            400,
-        )
-
-    base_url = config.get(
-        "SCHOLARXIV_BASE_URL",
-        "https://scholarxiv.com",
-    ).rstrip("/")
-    url = f"{base_url}/api/v1/papers/search"
-
-    try:
-        limit = int(config.get("SCHOLARXIV_MAX_RESULTS", 8))
-    except (TypeError, ValueError):
-        limit = 8
-    limit = max(1, min(limit, 50))
-
-    params = {
-        "q": query,
-        "page": 0,
-        "limit": limit,
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Accept": "application/json",
-    }
-
-    logger.info(
-        "Starting ScholarXIV federated search (query_length=%s, limit=%s)",
-        len(query),
-        limit,
-    )
-
+def _request_search_page(url, headers, query, page, limit, timeout):
+    params = {"q": query, "page": page, "limit": limit}
     try:
         response = requests.get(
-            url,
-            headers=headers,
-            params=params,
-            timeout=float(config.get("SCHOLARXIV_TIMEOUT", 25)),
+            url, headers=headers, params=params, timeout=timeout
         )
     except requests.exceptions.RequestException as exc:
         logger.exception("ScholarXIV network request failed")
         raise _network_error(exc, "ScholarXIV") from exc
 
-    logger.info("ScholarXIV HTTP status: %s", response.status_code)
-
     if not response.ok:
         logger.error(
             "ScholarXIV API error: HTTP %s | response: %s",
-            response.status_code,
-            response.text[:1000],
+            response.status_code, response.text[:1000],
         )
-
     if response.status_code in (401, 403):
         raise IntegrationError(
             "SCHOLARXIV_AUTH_ERROR",
@@ -207,8 +168,6 @@ def search_papers(idea, config, include_metadata=False):
             502,
         )
     if response.status_code == 429:
-        retry_after = response.headers.get("Retry-After")
-        logger.warning("ScholarXIV rate limit reached; Retry-After=%s", retry_after)
         raise IntegrationError(
             "SCHOLARXIV_RATE_LIMIT",
             "ScholarXIV rate limit reached. Wait briefly before trying again.",
@@ -230,7 +189,6 @@ def search_papers(idea, config, include_metadata=False):
     try:
         payload = response.json()
     except ValueError as exc:
-        logger.exception("ScholarXIV returned invalid JSON")
         raise IntegrationError(
             "SCHOLARXIV_INVALID_RESPONSE",
             "ScholarXIV returned a response that was not valid JSON.",
@@ -238,47 +196,145 @@ def search_papers(idea, config, include_metadata=False):
         ) from exc
 
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-        logger.error(
-            "Unexpected ScholarXIV response shape: type=%s keys=%s",
-            type(payload).__name__,
-            list(payload.keys()) if isinstance(payload, dict) else [],
-        )
         raise IntegrationError(
             "SCHOLARXIV_INVALID_RESPONSE",
-            "ScholarXIV returned an unexpected response structure. Check the Papers API response.",
+            "ScholarXIV returned an unexpected response structure.",
             502,
         )
+    return payload
 
-    raw_papers = payload["data"]
-    normalized = [
-        paper
-        for paper in (_normalize_paper(item) for item in raw_papers)
-        if paper is not None
-    ]
-    papers = _deduplicate_papers(normalized)
 
-    pagination = payload.get("pagination")
-    by_source = payload.get("bySource") or {}
-    sources = payload.get("sources") or (
-        list(by_source.keys()) if isinstance(by_source, dict) else []
+def search_papers(idea, config, include_metadata=False):
+    """Search several focused ScholarXIV queries and follow available pages."""
+    api_key = config.get("SCHOLARXIV_API_KEY")
+    if not api_key:
+        raise IntegrationError(
+            "SCHOLARXIV_NOT_CONFIGURED",
+            "ScholarXIV is not configured. Add SCHOLARXIV_API_KEY to your server environment.",
+            503,
+        )
+
+    queries = build_search_queries(idea)
+    if not queries:
+        raise IntegrationError(
+            "SCHOLARXIV_EMPTY_QUERY",
+            "Enter a research question or hypothesis before searching.",
+            400,
+        )
+
+    base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
+    url = f"{base_url}/api/v1/papers/search"
+    try:
+        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 50)), 100))
+        max_pages = max(1, min(int(config.get("SCHOLARXIV_MAX_PAGES", 2)), 5))
+        timeout = float(config.get("SCHOLARXIV_TIMEOUT", 25))
+    except (TypeError, ValueError):
+        max_results, max_pages, timeout = 50, 2, 25.0
+
+    per_query_limit = min(
+        50,
+        max(5, int(config.get(
+            "SCHOLARXIV_QUERY_RESULTS",
+            math.ceil(max_results / len(queries)),
+        ))),
     )
-    note = payload.get("note") or ""
-
-    logger.info(
-        "ScholarXIV returned %s raw papers, %s usable unique papers; sources=%s",
-        len(raw_papers),
-        len(papers),
-        sources,
-    )
-
-    metadata = {
-        "query": query,
-        "sources": sources,
-        "by_source": by_source,
-        "note": note,
-        "pagination": pagination if isinstance(pagination, dict) else {},
-        "raw_results": len(raw_papers),
-        "unique_results": len(papers),
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "application/json",
     }
 
+    raw_items = []
+    query_pages = []
+    notes = []
+    sources_seen = []
+    by_source = {}
+
+    # Search page zero for every focused query before fetching later pages.
+    first_pages = []
+    for query in queries:
+        payload = _request_search_page(
+            url, headers, query, 0, per_query_limit, timeout
+        )
+        first_pages.append((query, payload))
+    page_queue = [(query, payload, 0) for query, payload in first_pages]
+
+    for page_number in range(max_pages):
+        current = page_queue if page_number == 0 else []
+        if page_number > 0:
+            for query, previous_payload in first_pages:
+                previous_pagination = previous_payload.get("pagination") or {}
+                if previous_pagination.get("hasMore") or previous_pagination.get("has_more"):
+                    payload = _request_search_page(
+                        url, headers, query, page_number, per_query_limit, timeout
+                    )
+                    current.append((query, payload, page_number))
+        if not current:
+            break
+
+        for query, payload, page in current:
+            raw_items.extend(payload.get("data", []))
+            pagination = payload.get("pagination") or {}
+            query_pages.append({
+                "query": query,
+                "page": page,
+                "returned": len(payload.get("data", [])),
+                "has_more": bool(
+                    pagination.get("hasMore") or pagination.get("has_more")
+                ),
+            })
+            note = payload.get("note")
+            if note and str(note) not in notes:
+                notes.append(str(note))
+
+            source_values = payload.get("sources") or []
+            if isinstance(source_values, str):
+                source_values = [source_values]
+            for source in source_values:
+                if source not in sources_seen:
+                    sources_seen.append(source)
+
+            source_counts = payload.get("bySource") or {}
+            if isinstance(source_counts, dict):
+                for source, details in source_counts.items():
+                    by_source[source] = details
+
+        if len(_deduplicate_papers([
+            item for item in (_normalize_paper(raw) for raw in raw_items)
+            if item is not None
+        ])) >= max_results:
+            break
+        first_pages = [
+            (query, payload) for query, payload, page in current
+            if page == 0
+        ] or first_pages
+
+    normalized = [
+        paper for paper in (_normalize_paper(item) for item in raw_items)
+        if paper is not None
+    ]
+    papers = _deduplicate_papers(normalized)[:max_results]
+
+    logger.info(
+        "ScholarXIV search complete: queries=%s raw=%s unique=%s",
+        len(queries), len(raw_items), len(papers),
+    )
+    metadata = {
+        "query": queries[0],
+        "queries": queries,
+        "extracted_keywords": extract_keywords(idea, limit=12),
+        "concept_groups": extract_concept_groups(idea),
+        "research_domains": detect_research_domains(idea),
+        "query_pages": query_pages,
+        "sources": sources_seen,
+        "by_source": by_source,
+        "note": " ".join(notes),
+        "pagination": {
+            "pages_fetched": len(query_pages),
+            "max_pages_per_query": max_pages,
+            "result_limit": max_results,
+            "per_query_limit": per_query_limit,
+        },
+        "raw_results": len(raw_items),
+        "unique_results": len(_deduplicate_papers(normalized)),
+    }
     return (papers, metadata) if include_metadata else papers

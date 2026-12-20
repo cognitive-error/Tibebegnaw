@@ -12,14 +12,19 @@ class Config:
     DATABASE_PATH = os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "scholarai.db"))
 
     SCHOLARXIV_API_KEY = os.getenv("SCHOLARXIV_API_KEY", "").strip()
-    # Use the canonical host to avoid a www-to-apex redirect that can drop auth headers.
     SCHOLARXIV_BASE_URL = os.getenv("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     SCHOLARXIV_TIMEOUT = float(os.getenv("SCHOLARXIV_TIMEOUT", "25"))
-    SCHOLARXIV_MAX_RESULTS = int(os.getenv("SCHOLARXIV_MAX_RESULTS", "8"))
+    SCHOLARXIV_MAX_RESULTS = int(os.getenv("SCHOLARXIV_MAX_RESULTS", "50"))
+    SCHOLARXIV_QUERY_RESULTS = int(os.getenv("SCHOLARXIV_QUERY_RESULTS", "20"))
+    SCHOLARXIV_MAX_PAGES = int(os.getenv("SCHOLARXIV_MAX_PAGES", "2"))
 
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     GEMINI_BASE_URL = os.getenv(
         "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
     ).rstrip("/")
-    GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "60"))
+    GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "90"))
+    GEMINI_MAX_ANALYSIS_PAPERS = int(os.getenv("GEMINI_MAX_ANALYSIS_PAPERS", "20"))
+    GEMINI_BATCH_SIZE = int(os.getenv("GEMINI_BATCH_SIZE", "6"))
+    GEMINI_MAX_WORKERS = int(os.getenv("GEMINI_MAX_WORKERS", "2"))
+    GEMINI_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_MAX_ABSTRACT_CHARS", "3000"))
