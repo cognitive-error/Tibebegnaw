@@ -20,6 +20,19 @@ CLAUSE_SPLIT = re.compile(
     re.IGNORECASE,
 )
 
+SYNONYMS = {
+    "pm2.5": ("fine particulate matter", "PM 2.5"),
+    "fine particulate matter": ("PM2.5", "particulate air pollution"),
+    "air pollution": ("ambient air pollution", "air pollutants"),
+    "cardiovascular disease": ("heart disease", "cardiovascular events"),
+    "type 2 diabetes": ("T2D", "type II diabetes"),
+    "antimicrobial resistance": ("antibiotic resistance", "drug-resistant bacteria"),
+    "crop disease": ("plant disease", "crop pathogens"),
+    "satellite imagery": ("remote sensing", "satellite image data"),
+    "soil moisture": ("soil water content", "soil water availability"),
+    "machine learning": ("ML algorithms", "computational learning methods"),
+}
+
 
 def extract_keywords(hypothesis, limit=12):
     """Extract salient scientific terms and phrases without external dependencies."""
