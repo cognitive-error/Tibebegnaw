@@ -113,7 +113,7 @@ def investigate(idea, config):
     # invalidate an otherwise successful evidence investigation.
     try:
         report["knowledge_graph"] = analyze_knowledge_graph(idea, selected, config)
-        report["knowledge_graph"]["status"] = "ready"
+        report["knowledge_graph"].setdefault("status", "ready")
     except IntegrationError as exc:
         logger_message = f"Knowledge graph unavailable ({exc.code}): {exc.message}"
         report["knowledge_graph"] = assemble_knowledge_graph(idea, selected, {})
