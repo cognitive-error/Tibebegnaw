@@ -95,6 +95,7 @@ function renderResults(data) {
   renderList(limitations, data.limitations, "No additional limitations were returned.");
   renderList(assessments, data.paper_assessments, "No paper assessments were available.");
   renderList(references, data.references, "No references were used in the analysis.");
+  resultsSection.hidden = false;
   renderKnowledgeGraph(data.knowledge_graph);
   resultsSection.hidden = false;
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
