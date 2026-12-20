@@ -4,7 +4,12 @@ import socket
 
 import requests
 
-from app.services.hypothesis import expand_search_queries
+from app.services.hypothesis import (
+    detect_research_domains,
+    expand_search_queries,
+    extract_concept_groups,
+    extract_keywords,
+)
 
 from app.services.errors import IntegrationError
 from app.services.hypothesis import expand_search_queries
@@ -317,6 +322,9 @@ def search_papers(idea, config, include_metadata=False):
     metadata = {
         "query": queries[0],
         "queries": queries,
+        "extracted_keywords": extract_keywords(idea, limit=12),
+        "concept_groups": extract_concept_groups(idea),
+        "research_domains": detect_research_domains(idea),
         "query_pages": query_pages,
         "sources": sources_seen,
         "by_source": by_source,
