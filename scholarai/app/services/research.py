@@ -5,10 +5,10 @@ STOPWORDS = {
     "about", "above", "after", "against", "among", "also", "and", "are",
     "because", "been", "being", "between", "both", "can", "could", "does",
     "during", "each", "from", "have", "having", "into", "increase",
-    "increases", "increased", "increasing", "into", "its", "long", "may",
-    "more", "most", "not", "over", "risk", "such", "than", "that", "the",
-    "their", "them", "there", "these", "this", "through", "those", "with",
-    "within", "without", "would", "while", "which", "what", "when", "where",
+    "increases", "increased", "increasing", "its", "long", "may", "more",
+    "most", "not", "over", "risk", "such", "than", "that", "the", "their",
+    "them", "there", "these", "this", "through", "those", "with", "within",
+    "without", "would", "while", "which", "what", "when", "where",
     "whether", "significantly", "associated", "effects", "effect",
 }
 
@@ -68,11 +68,8 @@ def _matches(text, terms):
 
 def categorize_paper(paper, idea):
     """Attach transparent, rule-based topic, study-type and relevance labels."""
-    title = str(paper.get("title") or "")
-    abstract = str(paper.get("abstract") or "")
-    text = f"{title} {abstract}".lower()
+    text = f'{paper.get("title") or ""} {paper.get("abstract") or ""}'.lower()
     idea_text = str(idea or "").lower()
-
     matched = {
         group: _matches(text, [term for term in terms if term in idea_text])
         for group, terms in CONCEPTS.items()
@@ -86,7 +83,9 @@ def categorize_paper(paper, idea):
     idea_tokens = _tokens(idea)
     paper_tokens = _tokens(text)
     overlap = idea_tokens.intersection(paper_tokens)
-    lexical_score = min(40, round(40 * len(overlap) / max(1, min(len(idea_tokens), 20))))
+    lexical_score = min(
+        40, round(40 * len(overlap) / max(1, min(len(idea_tokens), 20)))
+    )
     concept_score = round(
         60 * len(matched_groups) / max(1, len(expected_groups))
     ) if expected_groups else 0
@@ -98,9 +97,11 @@ def categorize_paper(paper, idea):
 
     if has_exposure and has_outcome:
         relevance = "direct"
-    elif score >= 25 and matched_groups:
+    elif len(matched_groups) >= 2 and score >= 25:
         relevance = "partial"
     elif not expected_groups and lexical_score >= 25:
+        relevance = "partial"
+    elif len(matched_groups) == 1 and lexical_score >= 25:
         relevance = "partial"
     else:
         relevance = "weak"
