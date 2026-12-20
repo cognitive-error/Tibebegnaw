@@ -23,12 +23,17 @@ def search_papers(idea, config):
 
     base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     url = f"{base_url}/api/v1/papers/search"
-    params = {"q": idea, "page": 0, "limit": int(config.get("SCHOLARXIV_MAX_RESULTS", 8))}
-    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+    body = {
+        "searchFilterString": {"ti": idea},
+        "maxResults": int(config.get("SCHOLARXIV_MAX_RESULTS", 8)),
+        "sortBy": "submittedDate",
+        "sortOrder": "descending",
+    }
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json", "Content-Type": "application/json"}
 
     try:
-        response = requests.get(
-            url, headers=headers, params=params,
+        response = requests.post(
+            url, headers=headers, json=body,
             timeout=float(config.get("SCHOLARXIV_TIMEOUT", 25)),
         )
     except requests.exceptions.RequestException as exc:
