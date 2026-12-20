@@ -8,6 +8,7 @@ on:
       - fix/scholarxiv-gemini-integration
       - feat/research-retrieval-improvements
       - feat/research-quality-pipeline
+      - feat/research-knowledge-graph
   pull_request:
     branches:
       - main
