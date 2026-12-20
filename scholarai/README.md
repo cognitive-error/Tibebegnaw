@@ -1,90 +1,58 @@
 # ScholarAI
 
-ScholarAI is an AI-powered research investigation platform that evaluates
-students' research ideas against scientific publications, claim by claim.
+ScholarAI investigates research questions against scientific literature. It retrieves paper metadata and abstracts from ScholarXIV, then asks Google Gemini to assess the supplied evidence.
 
-## Project objectives
+## Stack
 
-- Break research ideas into verifiable claims.
-- Retrieve relevant scientific publications.
-- Compare each claim with supporting evidence.
-- Present clear results for student researchers.
-
-## Technology stack
-
-- Frontend: HTML5, CSS3, and vanilla JavaScript
+- Frontend: HTML, CSS, vanilla JavaScript
 - Backend: Python Flask
-- Database: SQLite
-- Research retrieval: ScholarXIV API (future integration)
-- AI analysis: Google Gemini API (future integration)
-- Version control: Git and GitHub
+- Literature retrieval: ScholarXIV Papers API
+- Evidence analysis: Google Gemini API
 
-## Project structure
+## Setup (Windows PowerShell)
 
-```text
-scholarai/
-├── app/
-│   ├── routes/
-│   ├── services/
-│   ├── models/
-│   ├── utils/
-│   ├── templates/
-│   └── static/
-├── tests/
-├── instance/
-├── config.py
-├── run.py
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── README.md
-```
+Run these commands from the \`scholarai\` directory:
 
-## Installation
-
-From the repository root:
-
-```bash
-cd scholarai
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+\`\`\`powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-```
+Copy-Item .env.example .env
+\`\`\`
 
-## Environment configuration
+Add your own API keys to \`.env\`:
 
-Copy the example environment file:
+- \`SCHOLARXIV_API_KEY\`: create a key in the ScholarXIV developer dashboard.
+- \`GEMINI_API_KEY\`: create a key in Google AI Studio.
+- \`GEMINI_MODEL\`: defaults to \`gemini-3.8-flash\`. Set this to a model enabled for your key if necessary.
 
-```bash
-cp .env.example .env
-```
+Never commit \`.env\` or expose keys in frontend JavaScript.
 
-The API keys are placeholders for future integrations. Do not commit real
-credentials.
+## Run
 
-## Run the application
+\`\`\`powershell
+python run.py
+\`\`\`
 
-```bash
-export FLASK_APP=run.py
-export FLASK_DEBUG=True
-flask run
-```
+Open \`http://127.0.0.1:5000\`.
 
-The application is normally available at `http://127.0.0.1:5000`.
+## API
 
-## Run tests
+- \`GET /api/health\`: reports whether the two API keys are configured (never returns their values).
+- \`POST /api/investigate\`: accepts JSON \`{"research_idea":"your hypothesis"}\`, retrieves papers from ScholarXIV, and sends their abstracts to Gemini for analysis.
 
-```bash
+The investigation response includes a verdict, summary, supporting evidence, opposing evidence, mixed evidence, limitations, and references.
+
+## Diagnostics
+
+The backend reports separate error codes for ScholarXIV DNS, connection, timeout, authentication, and rate-limit failures, and for corresponding Gemini failures. A DNS error means the server cannot resolve the configured hostname; it is not an API-key error.
+
+Test the backend environment itself. A successful DNS lookup on your laptop does not prove that a remote hosting environment can resolve the same hostname.
+
+## Tests
+
+\`\`\`powershell
 pytest
-```
+\`\`\`
 
-## Current development status
-
-Phase 1 is complete: the Flask application factory, modular package structure,
-homepage, configuration loading, test setup, and project documentation are
-initialized.
-
-ScholarXIV retrieval and Gemini analysis are not implemented yet. The Analyze
-button currently provides a clear placeholder status and does not submit or
-analyze a research idea.
+Tests mock external API calls and do not require real API keys or internet access.
