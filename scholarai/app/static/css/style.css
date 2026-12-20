@@ -67,7 +67,7 @@ h2 { margin: 0 0 14px; font-size: 2rem; letter-spacing: -.03em; }
 .graph-toolbar .view-button { background: #e9eef7; color: #34425b; }
 .graph-toolbar .view-button.is-active { background: var(--primary); color: white; }
 .graph-toolbar .secondary-button { background: #fff; color: var(--text); border: 1px solid var(--border); }
-.graph-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.graph-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .graph-stat { display: grid; gap: 3px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8faff; }
 .graph-stat strong { font-size: 1.35rem; line-height: 1.1; }
 .graph-stat span { color: var(--muted); font-size: .76rem; }
