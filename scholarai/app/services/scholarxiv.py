@@ -21,7 +21,7 @@ def search_papers(idea, config):
     if not api_key:
         raise IntegrationError("SCHOLARXIV_NOT_CONFIGURED", "ScholarXIV is not configured. Add SCHOLARXIV_API_KEY to your server environment.", 503)
 
-    base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
+    base_url = config.get("SCHOLARXIV_BASE_URL", "https://www.scholarxiv.com").rstrip("/")
     url = f"{base_url}/api/v1/papers/search"
     body = {
         "searchFilterString": {"ti": idea},
