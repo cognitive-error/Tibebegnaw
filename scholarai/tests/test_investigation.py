@@ -223,7 +223,10 @@ def test_investigate_includes_all_analyzed_papers_as_references():
     ), patch(
         "app.services.investigation.analyze_evidence",
         return_value=gemini_report,
-    ) as analyze:
+    ) as analyze, patch(
+        "app.services.investigation.analyze_knowledge_graph",
+        return_value={"nodes": [], "edges": [], "summary": {}},
+    ):
         result = investigate(
             "Does PM2.5 exposure increase cardiovascular disease risk?",
             TestConfig.__dict__,
@@ -232,6 +235,7 @@ def test_investigate_includes_all_analyzed_papers_as_references():
     assert result["papers_analyzed"] == 7
     assert len(result["references"]) == 7
     assert len(result["paper_assessments"]) == 7
+    assert "knowledge_graph" in result
 
 
 def test_investigate_route_rejects_empty_idea():
