@@ -12,7 +12,7 @@ class Config:
     DATABASE_PATH = os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "scholarai.db"))
 
     SCHOLARXIV_API_KEY = os.getenv("SCHOLARXIV_API_KEY", "").strip()
-    SCHOLARXIV_BASE_URL = os.getenv("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
+    SCHOLARXIV_BASE_URL = os.getenv("SCHOLARXIV_BASE_URL", "https://www.scholarxiv.com").rstrip("/")
     SCHOLARXIV_TIMEOUT = float(os.getenv("SCHOLARXIV_TIMEOUT", "25"))
     SCHOLARXIV_MAX_RESULTS = int(os.getenv("SCHOLARXIV_MAX_RESULTS", "8"))
 
