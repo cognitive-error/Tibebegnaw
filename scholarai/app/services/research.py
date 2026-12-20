@@ -2,6 +2,8 @@ import re
 
 from app.services.hypothesis import detect_research_domains, extract_keywords
 
+from app.services.hypothesis import detect_research_domains, extract_keywords
+
 
 STOPWORDS = {
     "about", "above", "after", "against", "among", "also", "and", "are",
