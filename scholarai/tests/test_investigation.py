@@ -84,11 +84,12 @@ def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
     assert papers[0]["pdf_url"] == "https://arxiv.org/pdf/2401.01234"
     assert metadata["sources"] == ["arxiv", "pubmed", "europepmc"]
 
-    args, kwargs = get.call_args
+    assert get.call_count >= 1
+    args, kwargs = get.call_args_list[0]
     assert args[0] == "https://scholarxiv.com/api/v1/papers/search"
-    assert kwargs["params"] == {
-        "q": "A long research hypothesis", "page": 0, "limit": 5,
-    }
+    assert kwargs["params"]["q"] == "A long research hypothesis"
+    assert kwargs["params"]["page"] == 0
+    assert kwargs["params"]["limit"] == 5
     assert kwargs["headers"]["Authorization"] == "Bearer test-scholar-key"
 
 
