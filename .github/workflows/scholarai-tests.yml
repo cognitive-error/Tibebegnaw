@@ -39,3 +39,6 @@ jobs:
           SCHOLARXIV_API_KEY: test-scholar-key
           GEMINI_API_KEY: test-gemini-key
         run: python -m pytest -q
+
+      - name: Check frontend JavaScript syntax
+        run: node --check app/static/js/main.js
