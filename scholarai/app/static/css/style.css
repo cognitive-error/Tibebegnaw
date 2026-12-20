@@ -56,3 +56,45 @@ h2 { margin: 0 0 14px; font-size: 2rem; letter-spacing: -.03em; }
   button { width: 100%; }
   .results-heading { align-items: flex-start; flex-direction: column; }
 }
+
+/* Evidence-linked knowledge graph */
+.knowledge-map-panel { margin: 22px 0; gap: 18px; }
+.knowledge-map-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.knowledge-map-heading h3 { margin: 0 0 6px; font-size: 1.2rem; }
+.knowledge-map-heading .eyebrow { margin-bottom: 7px; }
+.graph-toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.graph-toolbar button { width: auto; padding: 9px 13px; font-size: .84rem; }
+.graph-toolbar .view-button { background: #e9eef7; color: #34425b; }
+.graph-toolbar .view-button.is-active { background: var(--primary); color: white; }
+.graph-toolbar .secondary-button { background: #fff; color: var(--text); border: 1px solid var(--border); }
+.graph-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.graph-stat { display: grid; gap: 3px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8faff; }
+.graph-stat strong { font-size: 1.35rem; line-height: 1.1; }
+.graph-stat span { color: var(--muted); font-size: .76rem; }
+.knowledge-graph-network { width: 100%; height: 590px; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(circle at 50% 45%, #fff 0, #f7f9fd 75%); overflow: hidden; }
+.knowledge-graph-network[hidden], .knowledge-graph-tree[hidden] { display: none; }
+.knowledge-graph-tree { display: grid; gap: 18px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: #fbfcff; }
+.tree-root { padding: 16px; border-radius: 10px; background: #e8efff; color: #173d82; font-weight: 800; line-height: 1.5; }
+.tree-group { display: grid; gap: 9px; }
+.tree-group h4 { margin: 0; font-size: .95rem; }
+.tree-item { padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; background: white; }
+.tree-item summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
+.tree-item p { margin: 10px 0 0; font-size: .9rem; line-height: 1.55; }
+.graph-source-list { margin: 9px 0 0; padding-left: 20px; }
+.graph-source-list li { margin: 6px 0; font-size: .88rem; line-height: 1.5; }
+.graph-source-list a { color: var(--primary); }
+.graph-source-list small { color: var(--muted); }
+.knowledge-node-details { padding: 15px; border: 1px solid var(--border); border-radius: 10px; background: #f8faff; line-height: 1.55; }
+.knowledge-node-details > strong { display: block; margin-bottom: 5px; }
+.knowledge-node-details p { margin: 7px 0; }
+.graph-type-label { color: var(--primary); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+@media (max-width: 760px) {
+  .graph-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .knowledge-graph-network { height: 480px; }
+  .graph-toolbar { width: 100%; }
+  .graph-toolbar button { flex: 1; }
+}
+@media (max-width: 420px) {
+  .graph-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .knowledge-graph-network { height: 400px; }
+}
