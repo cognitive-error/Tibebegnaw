@@ -95,6 +95,7 @@ function renderResults(data) {
   renderList(limitations, data.limitations, "No additional limitations were returned.");
   renderList(assessments, data.paper_assessments, "No paper assessments were available.");
   renderList(references, data.references, "No references were used in the analysis.");
+  renderKnowledgeGraph(data.knowledge_graph);
   resultsSection.hidden = false;
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -133,4 +134,211 @@ if (researchForm && statusMessage) {
       submitButton.textContent = "Investigate";
     }
   });
+}
+
+
+let knowledgeNetwork = null;
+
+function appendSourceLinks(container, sources) {
+  if (!Array.isArray(sources) || !sources.length) return;
+  const list = document.createElement("ul");
+  list.className = "graph-source-list";
+  for (const source of sources) {
+    if (!source || !source.title) continue;
+    const item = document.createElement("li");
+    if (source.url && /^https?:\\/\\//i.test(source.url)) {
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.title;
+      item.append(link);
+    } else {
+      item.textContent = source.title;
+    }
+    const meta = [source.year, source.authors].filter(Boolean).join(" · ");
+    if (meta) item.append(makeText("small", "muted", " — " + meta));
+    list.append(item);
+  }
+  if (list.children.length) container.append(list);
+}
+
+function showKnowledgeDetails(item, isEdge = false) {
+  const panel = document.querySelector("#knowledge-node-details");
+  if (!panel || !item) return;
+  panel.replaceChildren();
+  panel.append(makeText("strong", "", isEdge ? (item.relation || "Connection").replaceAll("_", " ") : item.label));
+  if (!isEdge && item.type) {
+    panel.append(makeText("p", "graph-type-label", item.type.replaceAll("_", " ")));
+  }
+  if (item.description || item.evidence) {
+    panel.append(makeText("p", "", item.description || item.evidence));
+  }
+  if (item.stance) panel.append(makeText("p", "muted", "Evidence direction: " + item.stance));
+  if (item.confidence) panel.append(makeText("p", "muted", "Confidence: " + item.confidence));
+  appendSourceLinks(panel, item.sources);
+}
+
+function renderTreeGroup(container, title, nodes) {
+  if (!nodes.length) return;
+  const section = document.createElement("section");
+  section.className = "tree-group";
+  section.append(makeText("h4", "", title));
+  for (const node of nodes) {
+    const details = document.createElement("details");
+    details.className = "tree-item";
+    const summary = document.createElement("summary");
+    summary.textContent = node.label;
+    details.append(summary);
+    if (node.description) details.append(makeText("p", "", node.description));
+    if (node.stance) details.append(makeText("p", "muted", "Evidence direction: " + node.stance));
+    appendSourceLinks(details, node.sources || (node.type === "paper" ? [{
+      title: node.label, url: node.url, year: node.year, authors: node.authors,
+    }] : []));
+    section.append(details);
+  }
+  container.append(section);
+}
+
+function renderKnowledgeTree(graph) {
+  const tree = document.querySelector("#knowledge-graph-tree");
+  if (!tree) return;
+  tree.replaceChildren();
+  const root = (graph.nodes || []).find(node => node.type === "hypothesis");
+  if (root) {
+    const rootCard = makeText("div", "tree-root", root.label);
+    tree.append(rootCard);
+  }
+  const nodes = graph.nodes || [];
+  renderTreeGroup(tree, "Concepts and mechanisms", nodes.filter(node => node.type === "concept"));
+  renderTreeGroup(tree, "Claims and evidence", nodes.filter(node => node.type === "claim"));
+  renderTreeGroup(tree, "Research gaps", nodes.filter(node => node.type === "research_gap"));
+  renderTreeGroup(tree, "Retrieved papers", nodes.filter(node => node.type === "paper"));
+  if (tree.children.length <= (root ? 1 : 0)) {
+    tree.append(makeText("p", "muted", "No evidence-linked concepts were extracted. The retrieved papers are still listed in the report."));
+  }
+}
+
+function renderKnowledgeGraph(graph) {
+  const panel = document.querySelector("#knowledge-map-panel");
+  const networkElement = document.querySelector("#knowledge-graph-network");
+  const treeElement = document.querySelector("#knowledge-graph-tree");
+  const statsElement = document.querySelector("#knowledge-graph-stats");
+  const noticeElement = document.querySelector("#knowledge-graph-notice");
+  if (!panel || !networkElement || !treeElement || !statsElement) return;
+
+  const safeGraph = graph && typeof graph === "object" ? graph : { nodes: [], edges: [], summary: {} };
+  const nodes = Array.isArray(safeGraph.nodes) ? safeGraph.nodes : [];
+  const edges = Array.isArray(safeGraph.edges) ? safeGraph.edges : [];
+  const summary = safeGraph.summary || {};
+  statsElement.replaceChildren();
+  for (const [label, value] of [
+    ["Nodes", summary.nodes ?? nodes.length],
+    ["Connections", summary.connections ?? edges.length],
+    ["Papers", summary.papers ?? 0],
+    ["Concepts", summary.concepts ?? 0],
+    ["Claims", summary.claims ?? 0],
+    ["Research gaps", summary.research_gaps ?? 0],
+  ]) {
+    const stat = document.createElement("div");
+    stat.className = "graph-stat";
+    stat.append(makeText("strong", "", String(value)));
+    stat.append(makeText("span", "", label));
+    statsElement.append(stat);
+  }
+  if (noticeElement) {
+    noticeElement.textContent = safeGraph.notice || "Graph connections are extracted from the supplied research abstracts and should be verified against the original papers.";
+    if (safeGraph.status === "unavailable") {
+      noticeElement.textContent = "The AI graph extraction step was unavailable. Retrieved papers are shown, but concept relationships could not be generated. " + noticeElement.textContent;
+    }
+  }
+
+  renderKnowledgeTree(safeGraph);
+  if (knowledgeNetwork) {
+    knowledgeNetwork.destroy();
+    knowledgeNetwork = null;
+  }
+
+  const elements = [
+    ...nodes.map(node => ({
+      data: {
+        id: node.id,
+        label: node.label,
+        type: node.type,
+        description: node.description || "",
+        sources: node.sources || [],
+        stance: node.stance || "",
+        confidence: node.confidence || "",
+        url: node.url || "",
+        year: node.year || "",
+        authors: node.authors || "",
+      },
+    })),
+    ...edges.map(edge => ({
+      data: {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        label: (edge.relation || "related").replaceAll("_", " "),
+        relation: edge.relation || "related",
+        evidence: edge.evidence || "",
+        sources: edge.sources || [],
+        confidence: edge.confidence || "",
+      },
+    })),
+  ];
+
+  if (window.cytoscape && nodes.length) {
+    networkElement.hidden = false;
+    knowledgeNetwork = window.cytoscape({
+      container: networkElement,
+      elements,
+      minZoom: 0.15,
+      maxZoom: 3,
+      wheelSensitivity: 0.18,
+      layout: { name: "cose", animate: true, animationDuration: 450, fit: true, padding: 35, nodeRepulsion: 7000, idealEdgeLength: 115 },
+      style: [
+        { selector: "node", style: { "label": "data(label)", "font-size": 10, "text-wrap": "wrap", "text-max-width": 115, "text-valign": "center", "text-halign": "center", "color": "#172033", "background-color": "#dbe5f7", "border-width": 1, "border-color": "#7185aa", "width": "label", "height": "label", "padding": "12px", "shape": "round-rectangle" } },
+        { selector: 'node[type = "hypothesis"]', style: { "background-color": "#1f4fa8", "color": "#ffffff", "font-size": 13, "font-weight": "bold", "border-color": "#173d82" } },
+        { selector: 'node[type = "concept"]', style: { "background-color": "#d8f0e5", "border-color": "#3d9870" } },
+        { selector: 'node[type = "claim"]', style: { "background-color": "#fff0cf", "border-color": "#c18b2c" } },
+        { selector: 'node[type = "paper"]', style: { "background-color": "#e7eaf0", "border-color": "#8994a7", "shape": "round-rectangle" } },
+        { selector: 'node[type = "research_gap"]', style: { "background-color": "#f8dddd", "border-color": "#c36a6a" } },
+        { selector: "edge", style: { "width": 1.5, "line-color": "#9aa7bc", "target-arrow-color": "#9aa7bc", "target-arrow-shape": "triangle", "curve-style": "bezier", "label": "data(label)", "font-size": 8, "color": "#58657b", "text-background-color": "#ffffff", "text-background-opacity": 0.85, "text-background-padding": 2 } },
+        { selector: ":selected", style: { "border-width": 3, "border-color": "#2457d6", "line-color": "#2457d6", "target-arrow-color": "#2457d6" } },
+      ],
+    });
+    knowledgeNetwork.on("tap", "node", event => showKnowledgeDetails(event.target.data(), false));
+    knowledgeNetwork.on("tap", "edge", event => showKnowledgeDetails(event.target.data(), true));
+    knowledgeNetwork.on("tap", event => {
+      if (event.target === knowledgeNetwork) {
+        const details = document.querySelector("#knowledge-node-details");
+        details.replaceChildren(makeText("strong", "", "Knowledge map"), makeText("p", "muted", "Select a node or connection to inspect its evidence."));
+      }
+    });
+  } else {
+    networkElement.replaceChildren(makeText("p", "muted", nodes.length
+      ? "Interactive network rendering is unavailable. Use the Knowledge tree view below."
+      : "No evidence-linked graph could be generated for this investigation."));
+    networkElement.style.minHeight = "100px";
+  }
+
+  document.querySelectorAll("[data-graph-view]").forEach(button => {
+    button.addEventListener("click", () => {
+      const view = button.dataset.graphView;
+      networkElement.hidden = view !== "network";
+      treeElement.hidden = view !== "tree";
+      document.querySelectorAll("[data-graph-view]").forEach(item => {
+        item.classList.toggle("is-active", item === button);
+      });
+      if (view === "network" && knowledgeNetwork) {
+        setTimeout(() => knowledgeNetwork.resize(), 0);
+      }
+    });
+  });
+  const fitButton = document.querySelector("#graph-fit");
+  if (fitButton) fitButton.onclick = () => {
+    if (knowledgeNetwork) knowledgeNetwork.fit(undefined, 45);
+  };
+  panel.hidden = false;
 }
