@@ -1,3 +1,4 @@
+from app.services.errors import IntegrationError
 from app.services.gemini import analyze_evidence
 from app.services.knowledge_graph import analyze_knowledge_graph, assemble_knowledge_graph
 from app.services.research import categorize_paper
