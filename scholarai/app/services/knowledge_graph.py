@@ -14,6 +14,10 @@ ALLOWED_CONCEPT_TYPES = {
     "intervention", "method", "context", "biomarker", "other",
 }
 ALLOWED_STANCES = {"supporting", "opposing", "mixed", "unclear"}
+ALLOWED_PAPER_RELATIONS = {
+    "corroborates", "contradicts", "extends", "replicates",
+    "uses_similar_method", "studies_different_population", "contextualizes",
+}
 ALLOWED_RELATIONS = {
     "may_cause", "may_increase", "may_reduce", "mediates", "moderates",
     "associated_with", "precedes", "follows", "interacts_with",
@@ -184,6 +188,46 @@ def assemble_knowledge_graph(idea, papers, analysis):
                 str(item.get("confidence") or "unclear").casefold(),
             )
 
+    for item in _as_list(analysis.get("paper_relationships")):
+        if not isinstance(item, dict):
+            continue
+        source_title = str(item.get("source_paper") or "")
+        target_title = str(item.get("target_paper") or "")
+        source_paper = paper_map.get(_key(source_title))
+        target_paper = paper_map.get(_key(target_title))
+        relation = str(item.get("relationship") or "contextualizes").casefold()
+        if relation not in ALLOWED_PAPER_RELATIONS:
+            relation = "contextualizes"
+        if source_paper and target_paper and _key(source_title) != _key(target_title):
+            sources = _trusted_sources([source_title, target_title], paper_map)
+            add_edge(
+                paper_node_ids.get(_key(source_title)),
+                paper_node_ids.get(_key(target_title)),
+                relation, item.get("evidence", ""), sources,
+                str(item.get("confidence") or "unclear").casefold(),
+            )
+
+    for item in _as_list(analysis.get("limitations")):
+        if not isinstance(item, dict):
+            continue
+        limitation = str(item.get("limitation") or "").strip()
+        sources = _trusted_sources(item.get("paper_titles"), paper_map)
+        if not limitation or not sources:
+            continue
+        lid = add_node(
+            "limitation", limitation, item.get("why_it_matters", ""),
+            sources=sources,
+        )
+        add_edge(
+            root_id, lid, "evidence_limitation",
+            item.get("why_it_matters", ""), sources,
+        )
+        for source in sources:
+            add_edge(
+                paper_node_ids.get(_key(source["title"])), lid,
+                "reports_limitation", item.get("why_it_matters", ""), [source],
+            )
+
     for item in _as_list(analysis.get("research_gaps")):
         if not isinstance(item, dict):
             continue
@@ -213,6 +257,8 @@ def assemble_knowledge_graph(idea, papers, analysis):
             "concepts": type_counts.get("concept", 0),
             "claims": type_counts.get("claim", 0),
             "research_gaps": type_counts.get("research_gap", 0),
+            "limitations": type_counts.get("limitation", 0),
+            "paper_relationships": sum(1 for edge in edges if edge["relation"] in ALLOWED_PAPER_RELATIONS),
         },
         "notice": "Connections are AI-extracted from supplied abstracts. Open the cited papers and verify the original findings; abstracts may omit important context.",
     }
@@ -267,11 +313,17 @@ Return ONLY valid JSON with this exact structure:
   "relationships": [
     {{"source_concept":"exact concept name from concepts","target_concept":"exact concept name from concepts","relation":"may_cause|may_increase|may_reduce|mediates|moderates|associated_with|precedes|follows|interacts_with|measured_by|compared_with|related_to","evidence":"why this relationship is reported","confidence":"high|moderate|low","paper_titles":["exact title"]}}
   ],
+  "paper_relationships": [
+    {{"source_paper":"exact supplied title","target_paper":"exact supplied title","relationship":"corroborates|contradicts|extends|replicates|uses_similar_method|studies_different_population|contextualizes","evidence":"specific reason these two papers relate","confidence":"high|moderate|low"}}
+  ],
+  "limitations": [
+    {{"limitation":"specific limitation reported in the abstract","why_it_matters":"how it affects interpretation","paper_titles":["exact title"]}}
+  ],
   "research_gaps": [
     {{"gap":"specific unanswered question or evidence gap","why_it_matters":"why it matters","paper_titles":["exact title"]}}
   ]
 }}
-Limit concepts to 25, claims to 30, relationships to 45, and research gaps to 12.
+Limit concepts to 25, claims to 30, concept relationships to 45, paper relationships to 25, limitations to 20, and research gaps to 12.
 Do not treat paper topic categories as evidence direction. Do not assume the hypothesis is true.
 Research hypothesis:
 {idea}
