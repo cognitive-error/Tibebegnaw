@@ -3,11 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ScholarAI</title>
-    <meta
-      name="description"
-      content="Test research ideas against scientific publications, claim by claim."
-    >
+    <title>ScholarAI — Research Investigation</title>
+    <meta name="description" content="Investigate research ideas against scientific publications, claim by claim.">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
   <body>
@@ -15,32 +12,68 @@
       <header class="brand">
         <span class="brand-mark" aria-hidden="true">S</span>
         <span>ScholarAI</span>
+        <span class="brand-caption">Research investigation</span>
       </header>
 
       <section class="hero">
+        <p class="eyebrow">Evidence-first research</p>
         <h1>Test your research idea before you begin</h1>
         <p class="tagline">
-          Other tools summarize papers. ScholarAI tests your idea against the papers, claim by claim.
+          ScholarAI searches scientific literature and evaluates your idea against the evidence,
+          including support, contradictions, uncertainty, and study limitations.
         </p>
 
         <form id="research-form" class="research-form">
-          <label for="research-idea">Describe your research idea</label>
-          <textarea
-            id="research-idea"
-            name="research_idea"
-            rows="6"
-            placeholder="Enter your research question, hypothesis, or claim..."
-            required
-          ></textarea>
-          <button type="submit">Analyze</button>
+          <label for="research-idea">Your research question or hypothesis</label>
+          <textarea id="research-idea" name="research_idea" rows="6"
+            maxlength="4000" placeholder="Describe the claim or hypothesis you want to investigate…" required></textarea>
+          <div class="form-footer">
+            <span class="muted">Up to 4,000 characters</span>
+            <button type="submit">Investigate</button>
+          </div>
         </form>
 
         <p id="analysis-status" class="status" role="status" aria-live="polite">
-          Analysis functionality is not yet connected.
+          Ready when you are. Your idea will be searched against research papers before AI analysis.
         </p>
       </section>
-    </main>
 
+      <section id="results" class="results" hidden aria-live="polite">
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow">Investigation report</p>
+            <h2>Research findings</h2>
+          </div>
+          <span id="result-verdict" class="verdict">Inconclusive</span>
+        </div>
+        <p id="result-summary" class="result-summary"></p>
+
+        <div class="results-grid">
+          <section class="result-panel">
+            <h3>Supporting evidence</h3>
+            <div id="supporting-evidence"></div>
+          </section>
+          <section class="result-panel">
+            <h3>Opposing evidence</h3>
+            <div id="opposing-evidence"></div>
+          </section>
+          <section class="result-panel">
+            <h3>Mixed and inconclusive</h3>
+            <div id="mixed-evidence"></div>
+          </section>
+          <section class="result-panel">
+            <h3>Study quality and limitations</h3>
+            <div id="study-limitations"></div>
+          </section>
+        </div>
+
+        <section class="result-panel references-panel">
+          <h3>References</h3>
+          <div id="references"></div>
+        </section>
+        <p class="disclaimer">AI-generated research assistance is not a substitute for expert review. Verify each paper and its findings before relying on this report.</p>
+      </section>
+    </main>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   </body>
 </html>
