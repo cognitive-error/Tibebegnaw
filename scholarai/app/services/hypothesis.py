@@ -89,6 +89,11 @@ def expand_search_queries(hypothesis, max_queries=6):
     # Broad clause searches avoid over-constraining the search engine.
     queries.extend(group[:180] for group in groups)
 
+    # Combine distinct clauses to preserve the key relationship (e.g. exposure + outcome).
+    for index, first_group in enumerate(groups[:4]):
+        for second_group in groups[index + 1:4]:
+            queries.append(f"{first_group} {second_group}"[:300])
+
     # Pair important concepts to cover relationships and mechanisms.
     for index, first in enumerate(keywords[:6]):
         for second in keywords[index + 1:8]:
