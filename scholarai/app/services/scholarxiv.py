@@ -363,6 +363,8 @@ def search_papers(idea, config, include_metadata=False):
         "filters": {
             "date_years": config.get("MEDICAL_SEARCH_DATE_YEARS", 0) if pico else 0,
             "study_designs": config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "") if pico else "",
+            "population": config.get("MEDICAL_SEARCH_POPULATION", "") if pico else "",
+            "medical_field": config.get("MEDICAL_SEARCH_FIELD", "") if pico else "",
             "locally_filtered": bool(pico and before_filters != len(deduplicated)),
         },
         "search_duration_seconds": round(time.perf_counter() - started_at, 3),
