@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ScholarAI — Research Investigation</title>
-    <meta name="description" content="Investigate research ideas against scientific publications, claim by claim.">
+    <title>ScholarAI — Medical Research Intelligence</title>
+    <meta name="description" content="Investigate medical and biomedical hypotheses against scientific literature.">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
       <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   </head>
@@ -13,21 +13,21 @@
       <header class="brand">
         <span class="brand-mark" aria-hidden="true">S</span>
         <span>ScholarAI</span>
-        <span class="brand-caption">Research investigation</span>
+        <span class="brand-caption">Medical research intelligence</span>
       </header>
 
       <section class="hero">
-        <p class="eyebrow">Evidence-first research</p>
-        <h1>Test your research idea before you begin</h1>
+        <p class="eyebrow">Evidence-first medical research</p>
+        <h1>Investigate medical hypotheses with scientific evidence</h1>
         <p class="tagline">
           ScholarAI searches scientific literature and evaluates your idea against the evidence,
           including support, contradictions, uncertainty, and study limitations.
         </p>
 
         <form id="research-form" class="research-form">
-          <label for="research-idea">Your research question or hypothesis</label>
+          <label for="research-idea">Your medical or biomedical hypothesis</label>
           <textarea id="research-idea" name="research_idea" rows="6"
-            maxlength="4000" placeholder="Describe the claim or hypothesis you want to investigate…" required></textarea>
+            maxlength="4000" placeholder="Example: Among adults with type 2 diabetes, does regular physical activity improve glycemic control?" required></textarea>
           <div class="form-footer">
             <span class="muted">Up to 4,000 characters</span>
             <button type="submit">Investigate</button>
@@ -35,7 +35,7 @@
         </form>
 
         <p id="analysis-status" class="status" role="status" aria-live="polite">
-          Ready when you are. Your idea will be searched against research papers before AI analysis.
+          Enter a medical or biomedical hypothesis. General technology, business, and unrelated research topics are not supported.
         </p>
       </section>
 
@@ -55,8 +55,8 @@
           <div class="knowledge-map-heading">
             <div>
               <p class="eyebrow">Research intelligence</p>
-              <h3 id="knowledge-map-title">Scientific knowledge map</h3>
-              <p class="muted">Explore how concepts, claims, mechanisms, and papers connect.</p>
+              <h3 id="knowledge-map-title">Medical evidence knowledge map</h3>
+              <p class="muted">Explore diseases, exposures, biological mechanisms, clinical outcomes, and source papers.</p>
             </div>
             <div class="graph-toolbar" role="group" aria-label="Knowledge map view">
               <button type="button" class="view-button is-active" data-graph-view="network">Network</button>
@@ -156,7 +156,7 @@
           <h3>References used in analysis</h3>
           <div id="references"></div>
         </section>
-        <p class="disclaimer">AI-generated research assistance is not a substitute for expert review. Verify each paper and its findings before relying on this report.</p>
+        <p class="disclaimer">Medical research assistance only: this tool does not diagnose conditions or recommend treatment. AI-generated findings require verification by qualified medical and research professionals.</p>
       </section>
     </main>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
