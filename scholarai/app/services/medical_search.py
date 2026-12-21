@@ -47,6 +47,18 @@ def _find_first(text, terms):
     return min(matches)[1] if matches else ""
 
 
+def is_medical_hypothesis(hypothesis):
+    text = str(hypothesis or "").casefold()
+    return "Medicine and health" in detect_research_domains(text) or any(
+        term in text for term in (
+            "sleep", "memory", "attention", "cognitive", "blood pressure",
+            "diabetes", "cancer", "patient", "clinical", "disease", "health",
+            "infection", "mortality", "symptom", "treatment", "therapy",
+            "exercise", "nutrition", "pregnancy", "heart", "lung",
+        )
+    )
+
+
 def decompose_pico(hypothesis):
     """Extract conservative, rule-based PICO fields from a medical hypothesis."""
     original = _clean(hypothesis)
