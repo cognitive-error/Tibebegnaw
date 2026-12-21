@@ -257,7 +257,7 @@ def test_investigate_route_returns_report():
     }
     with patch("app.routes.investigate", return_value=report):
         response = app.test_client().post(
-            "/api/investigate", json={"research_idea": "A valid hypothesis"}
+            "/api/investigate", json={"research_idea": "Among adults with type 2 diabetes, does regular physical activity improve glycemic control?"}
         )
     assert response.status_code == 200
     assert response.get_json()["verdict"] == "Supported"
