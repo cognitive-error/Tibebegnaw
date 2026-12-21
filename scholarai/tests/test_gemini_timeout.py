@@ -26,7 +26,7 @@ def test_gemini_timeout_is_not_retried():
 
 
 def test_gemini_retries_one_transient_server_error():
-    unavailable = Mock(status_code=503, headers={"Retry-After": "0"})
+    unavailable = Mock(status_code=429, headers={"Retry-After": "0"})
     unavailable.ok = False
     success = Mock(status_code=200, headers={})
     success.ok = True
@@ -48,7 +48,7 @@ def test_gemini_retries_one_transient_server_error():
 
 
 def test_gemini_retry_attempts_are_bounded():
-    response = Mock(status_code=503, headers={"Retry-After": "0"})
+    response = Mock(status_code=429, headers={"Retry-After": "0"})
     response.ok = False
 
     with patch("app.services.gemini.requests.post", return_value=response) as post, patch(
