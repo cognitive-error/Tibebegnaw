@@ -310,10 +310,20 @@ def search_papers(idea, config, include_metadata=False):
             for query, previous_payload in first_pages:
                 previous_pagination = previous_payload.get("pagination") or {}
                 if previous_pagination.get("hasMore") or previous_pagination.get("has_more"):
-                    payload = _request_search_page(
-                        url, headers, query, page_number, per_query_limit, timeout
-                    )
-                    current.append((query, payload, page_number))
+                    try:
+                        payload = _request_search_page(
+                            url, headers, query, page_number, per_query_limit, timeout
+                        )
+                        current.append((query, payload, page_number))
+                    except IntegrationError as exc:
+                        query_errors.append({
+                            "query": query, "page": page_number,
+                            "code": exc.code, "message": exc.message,
+                        })
+                        logger.warning(
+                            "ScholarXIV pagination failed (%s, page %s): %s",
+                            exc.code, page_number, query,
+                        )
         if not current:
             break
 
@@ -353,6 +363,9 @@ def search_papers(idea, config, include_metadata=False):
             (query, payload) for query, payload, page in current
             if page == 0
         ] or first_pages
+
+    if query_errors and not notes:
+        notes.append(f"{len(query_errors)} ScholarXIV query/page request(s) failed; results may be incomplete.")
 
     normalized = [
         paper for paper in (_normalize_paper(item) for item in raw_items)
