@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 from app.services.errors import IntegrationError
-from app.services.gemini import _post_with_retry
+from app.services.gemini import _post_with_retry, _request_timeout
 
 
 logger = logging.getLogger(__name__)
@@ -440,7 +440,7 @@ Supplied papers:
             f"{base_url}/models/{model}:generateContent",
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             body=body,
-            timeout=float(config.get("GEMINI_TIMEOUT", 45)),
+            timeout=_request_timeout(config),
             attempts=config.get("GEMINI_MAX_ATTEMPTS", 2),
         )
     except requests.exceptions.Timeout as exc:
@@ -475,7 +475,7 @@ Supplied papers:
 
 def analyze_knowledge_graph(idea, papers, config):
     """Extract a larger graph in bounded batches and merge overlapping concepts safely."""
-    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 8), 8, 1, 40)
+    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 8), 8, 1, 12)
     batch_size = _bounded_int(config.get("GEMINI_KG_BATCH_SIZE", 4), 4, 2, 10)
     workers = _bounded_int(config.get("GEMINI_KG_MAX_WORKERS", 2), 2, 1, 3)
     usable = [
