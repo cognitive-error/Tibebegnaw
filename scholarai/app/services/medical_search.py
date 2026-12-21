@@ -245,6 +245,15 @@ def apply_medical_filters(papers, config):
             if requested_field in " ".join((str(paper.get("category") or ""), str(paper.get("title") or ""), str(paper.get("abstract") or ""))).casefold()
         ]
 
+    requested_types = config.get("MEDICAL_SEARCH_PUBLICATION_TYPES", "")
+    if isinstance(requested_types, str):
+        requested_types = [item.strip().casefold() for item in requested_types.split(",") if item.strip()]
+    if requested_types:
+        result = [
+            paper for paper in result
+            if any(kind in str(paper.get("study_type") or "").casefold() for kind in requested_types)
+        ]
+
     requested_designs = config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "")
     if isinstance(requested_designs, str):
         requested_designs = [item.strip().casefold() for item in requested_designs.split(",") if item.strip()]
