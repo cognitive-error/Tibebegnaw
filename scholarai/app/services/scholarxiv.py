@@ -1,6 +1,8 @@
 import logging
 import math
 import socket
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -12,6 +14,7 @@ from app.services.hypothesis import (
 )
 
 from app.services.errors import IntegrationError
+from app.services.medical_search import apply_medical_filters, decompose_pico, generate_medical_queries, is_medical_hypothesis
 
 
 logger = logging.getLogger(__name__)
@@ -141,8 +144,29 @@ def _deduplicate_papers(papers):
     return unique
 
 
-def build_search_queries(idea):
-    """Expand any scientific hypothesis into bounded, diverse ScholarXIV queries."""
+def build_search_queries(idea, config=None):
+    """Build focused medical PICO queries or retain general research expansion."""
+    domains = detect_research_domains(idea)
+    if is_medical_hypothesis(idea):
+        pico = decompose_pico(idea)
+        try:
+            max_queries = max(1, min(int((config or {}).get("MEDICAL_SEARCH_MAX_QUERIES", 8)), 12))
+        except (TypeError, ValueError):
+            max_queries = 8
+        focused = generate_medical_queries(idea, pico, max_queries=max_queries)
+        # Retain the established general expansion (including curated scientific
+        # synonyms) so the medical upgrade does not reduce existing search coverage.
+        combined = focused + expand_search_queries(idea, max_queries=6)
+        unique = []
+        seen = set()
+        for query in combined:
+            key = " ".join(query.casefold().split())
+            if key and key not in seen:
+                seen.add(key)
+                unique.append(query)
+            if len(unique) >= max_queries:
+                break
+        return unique
     return expand_search_queries(idea, max_queries=6)
 
 
@@ -214,7 +238,9 @@ def search_papers(idea, config, include_metadata=False):
             503,
         )
 
-    queries = build_search_queries(idea)
+    started_at = time.perf_counter()
+    pico = decompose_pico(idea) if is_medical_hypothesis(idea) else {}
+    queries = build_search_queries(idea, config)
     if not queries:
         raise IntegrationError(
             "SCHOLARXIV_EMPTY_QUERY",
@@ -249,13 +275,33 @@ def search_papers(idea, config, include_metadata=False):
     sources_seen = []
     by_source = {}
 
-    # Search page zero for every focused query before fetching later pages.
+    # Run independent first-page searches concurrently with a conservative bound.
+    try:
+        max_workers = max(1, min(int(config.get("SCHOLARXIV_SEARCH_MAX_WORKERS", 2)), 4))
+    except (TypeError, ValueError):
+        max_workers = 2
     first_pages = []
-    for query in queries:
-        payload = _request_search_page(
-            url, headers, query, 0, per_query_limit, timeout
+    query_errors = []
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(queries))) as executor:
+        futures = [
+            (query, executor.submit(_request_search_page, url, headers, query, 0, per_query_limit, timeout))
+            for query in queries
+        ]
+        for query, future in futures:
+            try:
+                first_pages.append((query, future.result()))
+            except IntegrationError as exc:
+                query_errors.append({"query": query, "code": exc.code, "message": exc.message})
+                logger.warning("ScholarXIV query failed (%s): %s", exc.code, query)
+
+    if not first_pages:
+        raise IntegrationError(
+            query_errors[0]["code"] if query_errors else "SCHOLARXIV_SEARCH_FAILED",
+            query_errors[0]["message"] if query_errors else "All ScholarXIV searches failed.",
+            429 if query_errors and query_errors[0]["code"] == "SCHOLARXIV_RATE_LIMIT" else 502,
         )
-        first_pages.append((query, payload))
+    if query_errors:
+        notes.append(f"{len(query_errors)} of {len(queries)} search queries failed; results may be incomplete.")
     page_queue = [(query, payload, 0) for query, payload in first_pages]
 
     for page_number in range(max_pages):
@@ -264,10 +310,20 @@ def search_papers(idea, config, include_metadata=False):
             for query, previous_payload in first_pages:
                 previous_pagination = previous_payload.get("pagination") or {}
                 if previous_pagination.get("hasMore") or previous_pagination.get("has_more"):
-                    payload = _request_search_page(
-                        url, headers, query, page_number, per_query_limit, timeout
-                    )
-                    current.append((query, payload, page_number))
+                    try:
+                        payload = _request_search_page(
+                            url, headers, query, page_number, per_query_limit, timeout
+                        )
+                        current.append((query, payload, page_number))
+                    except IntegrationError as exc:
+                        query_errors.append({
+                            "query": query, "page": page_number,
+                            "code": exc.code, "message": exc.message,
+                        })
+                        logger.warning(
+                            "ScholarXIV pagination failed (%s, page %s): %s",
+                            exc.code, page_number, query,
+                        )
         if not current:
             break
 
@@ -308,11 +364,20 @@ def search_papers(idea, config, include_metadata=False):
             if page == 0
         ] or first_pages
 
+    if query_errors:
+        error_note = f"{len(query_errors)} ScholarXIV query/page request(s) failed; results may be incomplete."
+        if error_note not in notes:
+            notes.append(error_note)
+
     normalized = [
         paper for paper in (_normalize_paper(item) for item in raw_items)
         if paper is not None
     ]
-    papers = _deduplicate_papers(normalized)[:max_results]
+    deduplicated = _deduplicate_papers(normalized)
+    before_filters = len(deduplicated)
+    if pico:
+        deduplicated = apply_medical_filters(deduplicated, config)
+    papers = deduplicated[:max_results]
 
     logger.info(
         "ScholarXIV search complete: queries=%s raw=%s unique=%s",
@@ -321,6 +386,17 @@ def search_papers(idea, config, include_metadata=False):
     metadata = {
         "query": queries[0],
         "queries": queries,
+        "pico": pico,
+        "query_errors": query_errors,
+        "filters": {
+            "date_years": config.get("MEDICAL_SEARCH_DATE_YEARS", 0) if pico else 0,
+            "study_designs": config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "") if pico else "",
+            "publication_types": config.get("MEDICAL_SEARCH_PUBLICATION_TYPES", "") if pico else "",
+            "population": config.get("MEDICAL_SEARCH_POPULATION", "") if pico else "",
+            "medical_field": config.get("MEDICAL_SEARCH_FIELD", "") if pico else "",
+            "locally_filtered": bool(pico and before_filters != len(deduplicated)),
+        },
+        "search_duration_seconds": round(time.perf_counter() - started_at, 3),
         "extracted_keywords": extract_keywords(idea, limit=12),
         "concept_groups": extract_concept_groups(idea),
         "research_domains": detect_research_domains(idea),

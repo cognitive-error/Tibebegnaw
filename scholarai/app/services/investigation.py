@@ -2,7 +2,9 @@ from app.services.errors import IntegrationError
 from app.services.gemini import analyze_evidence
 from app.services.knowledge_graph import analyze_knowledge_graph, assemble_knowledge_graph
 from app.services.research import categorize_paper
+from app.services.medical_search import score_medical_relevance
 from app.services.scholarxiv import search_papers
+import time
 
 
 def _paper_reference(paper, analyzed=True):
@@ -17,6 +19,9 @@ def _paper_reference(paper, analyzed=True):
         "study_type": paper.get("study_type", ""),
         "relevance_level": paper.get("relevance_level", ""),
         "relevance_score": paper.get("relevance_score", 0),
+        "medical_relevance_score": paper.get("medical_relevance_score"),
+        "medical_relevance_level": paper.get("medical_relevance_level", ""),
+        "medical_relevance_components": paper.get("medical_relevance_components", {}),
         "used_in_analysis": analyzed,
     }
 
@@ -56,9 +61,13 @@ def _empty_report(idea, retrieval, papers, message):
 
 
 def investigate(idea, config):
+    investigation_started = time.perf_counter()
     papers, retrieval = search_papers(idea, config, include_metadata=True)
 
     if not papers:
+        retrieval["investigation_duration_seconds"] = round(
+            time.perf_counter() - investigation_started, 3
+        )
         return _empty_report(
             idea,
             retrieval,
@@ -66,26 +75,62 @@ def investigate(idea, config):
             "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
         )
 
+    pico = retrieval.get("pico") or {}
     for paper in papers:
         categorize_paper(paper, idea)
+        if pico:
+            weights = {
+                "population": config.get("MEDICAL_SEARCH_WEIGHT_POPULATION", 0.20),
+                "exposure": config.get("MEDICAL_SEARCH_WEIGHT_EXPOSURE", 0.25),
+                "outcome": config.get("MEDICAL_SEARCH_WEIGHT_OUTCOME", 0.25),
+                "study_design": config.get("MEDICAL_SEARCH_WEIGHT_STUDY_DESIGN", 0.15),
+                "recency": config.get("MEDICAL_SEARCH_WEIGHT_RECENCY", 0.10),
+                "comparator": config.get("MEDICAL_SEARCH_WEIGHT_COMPARATOR", 0.05),
+            }
+            medical_score = score_medical_relevance(paper, pico, weights=weights)
+            paper["medical_relevance_score"] = medical_score["score"]
+            paper["medical_relevance_components"] = medical_score["components"]
+            paper["medical_relevance_level"] = (
+                "strong" if medical_score["score"] >= 70
+                else "partial" if medical_score["score"] >= 35
+                else "weak"
+            )
 
     analyzable = [
         paper for paper in papers
         if isinstance(paper.get("abstract"), str) and paper["abstract"].strip()
     ]
+    try:
+        medical_threshold = float(config.get("MEDICAL_SEARCH_RELEVANCE_THRESHOLD", 35))
+    except (TypeError, ValueError):
+        medical_threshold = 35.0
     selected = [
         paper for paper in analyzable
         if paper.get("relevance_level") in {"direct", "partial"}
+        or (pico and paper.get("medical_relevance_score", 0) >= medical_threshold)
     ]
-    selected.sort(
-        key=lambda paper: (
-            paper.get("relevance_level") == "direct",
-            paper.get("relevance_score", 0),
-        ),
-        reverse=True,
-    )
+    if pico:
+        selected.sort(
+            key=lambda paper: (
+                paper.get("medical_relevance_score", 0),
+                paper.get("relevance_level") == "direct",
+                paper.get("relevance_score", 0),
+            ),
+            reverse=True,
+        )
+    else:
+        selected.sort(
+            key=lambda paper: (
+                paper.get("relevance_level") == "direct",
+                paper.get("relevance_score", 0),
+            ),
+            reverse=True,
+        )
 
     if not selected:
+        retrieval["investigation_duration_seconds"] = round(
+            time.perf_counter() - investigation_started, 3
+        )
         return _empty_report(
             idea,
             retrieval,
@@ -155,4 +200,7 @@ def investigate(idea, config):
         "literature": "ScholarXIV",
         "analysis": "Google Gemini",
     }
+    retrieval["investigation_duration_seconds"] = round(
+        time.perf_counter() - investigation_started, 3
+    )
     return report
