@@ -71,7 +71,15 @@ def investigate(idea, config):
     for paper in papers:
         categorize_paper(paper, idea)
         if pico:
-            medical_score = score_medical_relevance(paper, pico)
+            weights = {
+                "population": config.get("MEDICAL_SEARCH_WEIGHT_POPULATION", 0.20),
+                "exposure": config.get("MEDICAL_SEARCH_WEIGHT_EXPOSURE", 0.25),
+                "outcome": config.get("MEDICAL_SEARCH_WEIGHT_OUTCOME", 0.25),
+                "study_design": config.get("MEDICAL_SEARCH_WEIGHT_STUDY_DESIGN", 0.15),
+                "recency": config.get("MEDICAL_SEARCH_WEIGHT_RECENCY", 0.10),
+                "comparator": config.get("MEDICAL_SEARCH_WEIGHT_COMPARATOR", 0.05),
+            }
+            medical_score = score_medical_relevance(paper, pico, weights=weights)
             paper["medical_relevance_score"] = medical_score["score"]
             paper["medical_relevance_components"] = medical_score["components"]
 
