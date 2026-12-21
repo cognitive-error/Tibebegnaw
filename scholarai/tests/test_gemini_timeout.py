@@ -25,7 +25,7 @@ def test_gemini_timeout_is_not_retried():
     assert post.call_count == 1
 
 
-def test_gemini_retries_one_transient_server_error():
+def test_gemini_retries_one_rate_limit_response():
     unavailable = Mock(status_code=429, headers={"Retry-After": "0"})
     unavailable.ok = False
     success = Mock(status_code=200, headers={})
@@ -63,3 +63,12 @@ def test_gemini_retry_attempts_are_bounded():
         )
 
     assert post.call_count == 3
+
+
+
+def test_gemini_request_timeout_is_capped_for_serverless_execution():
+    from app.services.gemini import _request_timeout
+
+    assert _request_timeout({"GEMINI_TIMEOUT": 120}) == 45.0
+    assert _request_timeout({"GEMINI_TIMEOUT": 20}) == 20.0
+    assert _request_timeout({}) == 45.0
