@@ -153,7 +153,20 @@ def build_search_queries(idea, config=None):
             max_queries = max(1, min(int((config or {}).get("MEDICAL_SEARCH_MAX_QUERIES", 8)), 12))
         except (TypeError, ValueError):
             max_queries = 8
-        return generate_medical_queries(idea, pico, max_queries=max_queries)
+        focused = generate_medical_queries(idea, pico, max_queries=max_queries)
+        # Retain the established general expansion (including curated scientific
+        # synonyms) so the medical upgrade does not reduce existing search coverage.
+        combined = focused + expand_search_queries(idea, max_queries=6)
+        unique = []
+        seen = set()
+        for query in combined:
+            key = " ".join(query.casefold().split())
+            if key and key not in seen:
+                seen.add(key)
+                unique.append(query)
+            if len(unique) >= max_queries:
+                break
+        return unique
     return expand_search_queries(idea, max_queries=6)
 
 
