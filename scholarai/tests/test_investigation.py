@@ -370,3 +370,27 @@ def test_medical_filters_apply_explicit_study_design():
     result = apply_medical_filters(papers, {"MEDICAL_SEARCH_STUDY_DESIGNS": "randomized"})
     assert len(result) == 1
     assert "Randomized" in result[0]["title"]
+
+
+
+@pytest.mark.parametrize("hypothesis", [
+    "Does long-term smoking increase lung cancer risk in adults?",
+    "Does physical activity reduce blood pressure in adults?",
+    "Does sleep duration affect memory performance in university students?",
+    "Is obesity associated with type 2 diabetes in adolescents?",
+    "Does vaccination reduce influenza infection in older adults?",
+    "Does breastfeeding reduce respiratory infections in infants?",
+    "Is air pollution exposure associated with cardiovascular mortality?",
+    "Does exercise improve depressive symptoms in adults?",
+    "Does high sodium intake increase hypertension risk?",
+    "Is prenatal nutrition associated with birth weight?",
+])
+def test_medical_query_generation_handles_diverse_hypotheses(hypothesis):
+    from app.services.medical_search import decompose_pico, generate_medical_queries, is_medical_hypothesis
+
+    assert is_medical_hypothesis(hypothesis)
+    pico = decompose_pico(hypothesis)
+    queries = generate_medical_queries(hypothesis, pico)
+    assert queries
+    assert queries[0] == hypothesis
+    assert len(queries) <= 8
