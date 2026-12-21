@@ -2,6 +2,7 @@ from app.services.errors import IntegrationError
 from app.services.gemini import analyze_evidence
 from app.services.knowledge_graph import analyze_knowledge_graph, assemble_knowledge_graph
 from app.services.research import categorize_paper
+from app.services.medical_search import score_medical_relevance
 from app.services.scholarxiv import search_papers
 
 
@@ -66,8 +67,13 @@ def investigate(idea, config):
             "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
         )
 
+    pico = retrieval.get("pico") or {}
     for paper in papers:
         categorize_paper(paper, idea)
+        if pico:
+            medical_score = score_medical_relevance(paper, pico)
+            paper["medical_relevance_score"] = medical_score["score"]
+            paper["medical_relevance_components"] = medical_score["components"]
 
     analyzable = [
         paper for paper in papers
@@ -80,6 +86,7 @@ def investigate(idea, config):
     selected.sort(
         key=lambda paper: (
             paper.get("relevance_level") == "direct",
+            paper.get("medical_relevance_score", paper.get("relevance_score", 0)),
             paper.get("relevance_score", 0),
         ),
         reverse=True,
