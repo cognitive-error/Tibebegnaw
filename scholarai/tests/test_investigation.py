@@ -301,3 +301,69 @@ def test_paper_categorization_includes_detected_research_domain():
     assert "research_domains" in result
     assert "Agriculture and food systems" in result["research_domains"]
     assert "Technology and computer science" in result["research_domains"]
+
+
+
+def test_medical_pico_decomposition_extracts_sleep_hypothesis():
+    from app.services.medical_search import decompose_pico, is_medical_hypothesis
+
+    hypothesis = (
+        "University students who sleep at least 7 hours perform better on "
+        "memory tests than students who sleep fewer than 7 hours."
+    )
+    pico = decompose_pico(hypothesis)
+    assert is_medical_hypothesis(hypothesis)
+    assert pico["population"] == "university students"
+    assert "7 hours" in pico["exposure_intervention"].lower()
+    assert "memory tests" in pico["outcome"].lower()
+    assert "students who sleep fewer than 7 hours" in pico["comparator"].lower()
+
+
+def test_medical_query_generation_keeps_original_and_adds_focused_queries():
+    from app.services.medical_search import decompose_pico, generate_medical_queries
+
+    hypothesis = (
+        "University students who sleep at least 7 hours perform better on "
+        "memory tests than students who sleep fewer than 7 hours."
+    )
+    queries = generate_medical_queries(hypothesis, decompose_pico(hypothesis))
+    assert queries[0] == hypothesis
+    assert len(queries) > 1
+    assert len(queries) <= 8
+
+
+def test_medical_relevance_score_is_separate_and_transparent():
+    from app.services.medical_search import decompose_pico, score_medical_relevance
+
+    hypothesis = "Does sleep duration affect memory performance in university students?"
+    pico = decompose_pico(hypothesis)
+    paper = {
+        "title": "Sleep duration and memory performance in university students: a cohort study",
+        "abstract": "University students with longer sleep duration had better memory performance.",
+        "year": "2024",
+        "study_type": "cohort study",
+    }
+    result = score_medical_relevance(paper, pico)
+    assert 0 <= result["score"] <= 100
+    assert set(result["components"]) == {
+        "population", "exposure", "outcome", "comparator", "study_design", "recency"
+    }
+
+
+def test_medical_filters_are_disabled_by_default():
+    from app.services.medical_search import apply_medical_filters
+
+    papers = [{"title": "Paper A", "abstract": "Abstract", "year": "2001"}]
+    assert apply_medical_filters(papers, {}) == papers
+
+
+def test_medical_filters_apply_explicit_study_design():
+    from app.services.medical_search import apply_medical_filters
+
+    papers = [
+        {"title": "Randomized controlled trial of treatment", "abstract": "Clinical study"},
+        {"title": "Cross-sectional survey", "abstract": "Population study"},
+    ]
+    result = apply_medical_filters(papers, {"MEDICAL_SEARCH_STUDY_DESIGNS": "randomized"})
+    assert len(result) == 1
+    assert "Randomized" in result[0]["title"]
