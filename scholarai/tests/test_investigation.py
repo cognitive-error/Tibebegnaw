@@ -427,3 +427,81 @@ def test_sqlite_storage_round_trip(tmp_path):
     report = {"verdict": "Mixed evidence", "research_idea": "A test hypothesis"}
     assert save_investigation(database, "test-id", "A test hypothesis", report)
     assert load_investigation(database, "test-id") == report
+
+
+def test_investigation_caps_stale_gemini_paper_limit():
+    papers = [{
+        "title": f"PM2.5 exposure and cardiovascular disease cohort study {index}",
+        "abstract": "PM2.5 exposure was associated with cardiovascular disease in adults.",
+        "authors": "A. Author", "year": 2024,
+        "url": f"https://example.org/{index}", "doi": "", "source": "pubmed",
+    } for index in range(12)]
+    metadata = {
+        "query": "Does PM2.5 exposure increase cardiovascular disease risk?",
+        "queries": [], "sources": ["pubmed"], "by_source": {}, "note": "",
+        "pagination": {}, "raw_results": 12, "unique_results": 12,
+    }
+    config = dict(TestConfig.__dict__)
+    config["GEMINI_MAX_ANALYSIS_PAPERS"] = 20
+    gemini_report = {
+        "verdict": "Mixed evidence", "summary": "Assessment complete.",
+        "supporting_evidence": [], "opposing_evidence": [],
+        "mixed_evidence": [], "limitations": [], "references": [],
+        "paper_assessments": [],
+    }
+    with patch(
+        "app.services.investigation.search_papers",
+        return_value=(papers, metadata),
+    ), patch(
+        "app.services.investigation.analyze_evidence",
+        return_value=gemini_report,
+    ) as analyze, patch(
+        "app.services.investigation.analyze_knowledge_graph",
+        return_value={"nodes": [], "edges": [], "summary": {}},
+    ), patch("app.services.investigation.save_investigation"):
+        result = investigate(
+            "Does PM2.5 exposure increase cardiovascular disease risk?",
+            config,
+        )
+    assert len(analyze.call_args.args[1]) == 8
+    assert result["papers_selected"] == 8
+    assert result["papers_analyzed"] == 8
+
+
+def test_investigation_preserves_retrieved_papers_when_gemini_times_out():
+    papers = [{
+        "title": "PM2.5 exposure and cardiovascular disease cohort study",
+        "abstract": "PM2.5 exposure was associated with cardiovascular disease in adults.",
+        "authors": "A. Author", "year": 2024,
+        "url": "https://example.org/paper", "doi": "", "source": "pubmed",
+    }]
+    metadata = {
+        "query": "Does PM2.5 exposure increase cardiovascular disease risk?",
+        "queries": [], "sources": ["pubmed"], "by_source": {}, "note": "",
+        "pagination": {}, "raw_results": 1, "unique_results": 1,
+    }
+    timeout = IntegrationError(
+        "GEMINI_TIMEOUT", "Gemini did not respond in time. Please try again.", 504
+    )
+    with patch(
+        "app.services.investigation.search_papers",
+        return_value=(papers, metadata),
+    ), patch(
+        "app.services.investigation.analyze_evidence",
+        side_effect=timeout,
+    ), patch(
+        "app.services.investigation.analyze_knowledge_graph"
+    ) as graph, patch("app.services.investigation.save_investigation"):
+        result = investigate(
+            "Does PM2.5 exposure increase cardiovascular disease risk?",
+            TestConfig.__dict__,
+        )
+    graph.assert_not_called()
+    assert result["verdict"] == "Insufficient evidence"
+    assert result["papers_retrieved"] == 1
+    assert result["papers_selected"] == 1
+    assert result["papers_analyzed"] == 0
+    assert len(result["references"]) == 1
+    assert result["paper_assessments"][0]["used_in_analysis"] is False
+    assert result["knowledge_graph"]["status"] == "unavailable"
+    assert any("GEMINI_TIMEOUT" in item for item in result["limitations"])

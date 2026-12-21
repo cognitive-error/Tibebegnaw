@@ -149,32 +149,72 @@ def investigate(idea, config):
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
 
+    # Enforce a hard ceiling even if a stale deployment environment variable
+    # still requests the old, much larger paper count.
     try:
         max_analysis = max(
-            1, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 20)), 40)
+            1, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 8)), 8)
         )
     except (TypeError, ValueError):
-        max_analysis = 20
+        max_analysis = 8
     selected = selected[:max_analysis]
 
-    report = analyze_evidence(idea, selected, config)
+    analysis_error = None
+    try:
+        report = analyze_evidence(idea, selected, config)
+    except IntegrationError as exc:
+        # Keep the literature search useful when Gemini is temporarily slow or
+        # unavailable. Configuration/authentication errors remain explicit.
+        if exc.code in {
+            "GEMINI_NOT_CONFIGURED",
+            "GEMINI_AUTH_ERROR",
+            "GEMINI_MODEL_NOT_FOUND",
+            "GEMINI_BAD_REQUEST",
+        }:
+            raise
+        analysis_error = exc
+        report = {
+            "verdict": "Insufficient evidence",
+            "summary": (
+                "Relevant papers were retrieved, but Gemini could not complete "
+                "the evidence analysis. No scientific conclusion was generated; "
+                "review the listed papers and try the analysis again."
+            ),
+            "supporting_evidence": [],
+            "opposing_evidence": [],
+            "mixed_evidence": [],
+            "limitations": [
+                f"Gemini evidence analysis unavailable ({exc.code}): {exc.message}",
+                "The retrieved papers are shown without an AI-generated evidence assessment.",
+            ],
+            "paper_assessments": [],
+        }
+
     report["papers_retrieved"] = len(papers)
     report["papers_selected"] = len(selected)
-    report["papers_analyzed"] = len(selected)
+    report["papers_analyzed"] = 0 if analysis_error else len(selected)
     report["research_idea"] = idea
     report["retrieval"] = retrieval
     report["screening"] = _screening_summary(papers)
 
-    # Build the graph from the same screened papers; graph failure must not
-    # invalidate an otherwise successful evidence investigation.
-    try:
-        report["knowledge_graph"] = analyze_knowledge_graph(idea, selected, config)
-        report["knowledge_graph"].setdefault("status", "ready")
-    except IntegrationError as exc:
-        logger_message = f"Knowledge graph unavailable ({exc.code}): {exc.message}"
+    # Avoid making another expensive Gemini request after evidence analysis
+    # has already timed out. Preserve a valid empty graph and the paper results.
+    if analysis_error:
         report["knowledge_graph"] = assemble_knowledge_graph(idea, selected, {})
         report["knowledge_graph"]["status"] = "unavailable"
-        report.setdefault("limitations", []).append(logger_message)
+        report["knowledge_graph"]["notice"] += (
+            " Graph extraction was skipped because Gemini evidence analysis did not complete."
+        )
+    else:
+        # Graph failure must not invalidate an otherwise successful evidence investigation.
+        try:
+            report["knowledge_graph"] = analyze_knowledge_graph(idea, selected, config)
+            report["knowledge_graph"].setdefault("status", "ready")
+        except IntegrationError as exc:
+            logger_message = f"Knowledge graph unavailable ({exc.code}): {exc.message}"
+            report["knowledge_graph"] = assemble_knowledge_graph(idea, selected, {})
+            report["knowledge_graph"]["status"] = "unavailable"
+            report.setdefault("limitations", []).append(logger_message)
 
     # Every paper sent to Gemini is listed, even if Gemini only cites a subset
     # in its supporting/opposing/mixed evidence sections.
@@ -185,7 +225,7 @@ def investigate(idea, config):
     }
     assessments = []
     for paper in selected:
-        item = _paper_reference(paper, analyzed=True)
+        item = _paper_reference(paper, analyzed=analysis_error is None)
         ai_assessment = assessment_map.get(
             " ".join(paper.get("title", "").casefold().split()), {}
         )

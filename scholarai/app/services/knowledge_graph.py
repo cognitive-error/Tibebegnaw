@@ -475,7 +475,8 @@ Supplied papers:
 
 def analyze_knowledge_graph(idea, papers, config):
     """Extract a larger graph in bounded batches and merge overlapping concepts safely."""
-    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 8), 8, 1, 12)
+    # Keep graph extraction bounded even when deployments retain old env values.
+    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 8), 8, 1, 8)
     batch_size = _bounded_int(config.get("GEMINI_KG_BATCH_SIZE", 4), 4, 2, 10)
     workers = _bounded_int(config.get("GEMINI_KG_MAX_WORKERS", 2), 2, 1, 3)
     usable = [
