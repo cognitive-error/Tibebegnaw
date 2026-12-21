@@ -20,6 +20,7 @@ def _paper_reference(paper, analyzed=True):
         "relevance_level": paper.get("relevance_level", ""),
         "relevance_score": paper.get("relevance_score", 0),
         "medical_relevance_score": paper.get("medical_relevance_score"),
+        "medical_relevance_level": paper.get("medical_relevance_level", ""),
         "medical_relevance_components": paper.get("medical_relevance_components", {}),
         "used_in_analysis": analyzed,
     }
@@ -89,6 +90,11 @@ def investigate(idea, config):
             medical_score = score_medical_relevance(paper, pico, weights=weights)
             paper["medical_relevance_score"] = medical_score["score"]
             paper["medical_relevance_components"] = medical_score["components"]
+            paper["medical_relevance_level"] = (
+                "strong" if medical_score["score"] >= 70
+                else "partial" if medical_score["score"] >= 35
+                else "weak"
+            )
 
     analyzable = [
         paper for paper in papers
@@ -103,16 +109,28 @@ def investigate(idea, config):
         if paper.get("relevance_level") in {"direct", "partial"}
         or (pico and paper.get("medical_relevance_score", 0) >= medical_threshold)
     ]
-    selected.sort(
-        key=lambda paper: (
-            paper.get("relevance_level") == "direct",
-            paper.get("medical_relevance_score", paper.get("relevance_score", 0)),
-            paper.get("relevance_score", 0),
-        ),
-        reverse=True,
-    )
+    if pico:
+        selected.sort(
+            key=lambda paper: (
+                paper.get("medical_relevance_score", 0),
+                paper.get("relevance_level") == "direct",
+                paper.get("relevance_score", 0),
+            ),
+            reverse=True,
+        )
+    else:
+        selected.sort(
+            key=lambda paper: (
+                paper.get("relevance_level") == "direct",
+                paper.get("relevance_score", 0),
+            ),
+            reverse=True,
+        )
 
     if not selected:
+        retrieval["investigation_duration_seconds"] = round(
+            time.perf_counter() - investigation_started, 3
+        )
         return _empty_report(
             idea,
             retrieval,
