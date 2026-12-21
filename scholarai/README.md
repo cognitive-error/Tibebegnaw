@@ -1,6 +1,6 @@
 # ScholarAI
 
-ScholarAI investigates research questions against scientific literature. It retrieves paper metadata and abstracts from ScholarXIV, then asks Google Gemini to assess the supplied evidence.
+ScholarAI is a medical and biomedical research investigation platform. It retrieves scientific literature and abstracts from ScholarXIV, then uses Google Gemini to assess supporting, opposing, mixed, and inconclusive evidence. The investigation API rejects questions without an explicit medical or biomedical focus. It is a research-support tool, not a diagnostic or treatment system.
 
 ## Stack
 
