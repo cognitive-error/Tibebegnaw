@@ -15,9 +15,13 @@ from app.services.hypothesis import (
 
 from app.services.errors import IntegrationError
 from app.services.medical_search import apply_medical_filters, decompose_pico, generate_medical_queries, is_medical_hypothesis
+from app.services.research_sources import search_all_sources
 
 
 logger = logging.getLogger(__name__)
+
+_SEARCH_CACHE = {}
+_SEARCH_CACHE_TTL_SECONDS = 300
 
 
 SEARCH_CONCEPTS = {
@@ -172,13 +176,27 @@ def build_search_queries(idea, config=None):
 
 def _request_search_page(url, headers, query, page, limit, timeout):
     params = {"q": query, "page": page, "limit": limit}
-    try:
-        response = requests.get(
-            url, headers=headers, params=params, timeout=timeout
-        )
-    except requests.exceptions.RequestException as exc:
-        logger.exception("ScholarXIV network request failed")
-        raise _network_error(exc, "ScholarXIV") from exc
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                url, headers=headers, params=params, timeout=timeout
+            )
+        except requests.exceptions.RequestException as exc:
+            if attempt < 2:
+                time.sleep(0.25 * (2 ** attempt))
+                continue
+            logger.exception("ScholarXIV network request failed")
+            raise _network_error(exc, "ScholarXIV") from exc
+
+        if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+            retry_after = response.headers.get("Retry-After")
+            try:
+                delay = float(retry_after) if retry_after else 0.25 * (2 ** attempt)
+            except (TypeError, ValueError):
+                delay = 0.25 * (2 ** attempt)
+            time.sleep(delay)
+            continue
+        break
 
     if not response.ok:
         logger.error(
@@ -374,6 +392,22 @@ def search_papers(idea, config, include_metadata=False):
         if paper is not None
     ]
     deduplicated = _deduplicate_papers(normalized)
+    direct_source_errors = []
+    if config.get("DIRECT_SCIENTIFIC_SOURCES"):
+        try:
+            direct_papers, direct_source_errors = search_all_sources(
+                queries[0],
+                config,
+                limit=max(5, min(per_query_limit, 20)),
+            )
+            deduplicated = _deduplicate_papers(deduplicated + direct_papers)
+            if direct_papers:
+                for paper in direct_papers:
+                    if paper.get("source") not in sources_seen:
+                        sources_seen.append(paper["source"])
+        except Exception as exc:
+            logger.warning("Direct scientific source search failed: %s", type(exc).__name__)
+            direct_source_errors = [{"source": "Direct sources", "error": type(exc).__name__}]
     before_filters = len(deduplicated)
     if pico:
         deduplicated = apply_medical_filters(deduplicated, config)
@@ -388,6 +422,7 @@ def search_papers(idea, config, include_metadata=False):
         "queries": queries,
         "pico": pico,
         "query_errors": query_errors,
+        "direct_source_errors": direct_source_errors,
         "filters": {
             "date_years": config.get("MEDICAL_SEARCH_DATE_YEARS", 0) if pico else 0,
             "study_designs": config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "") if pico else "",

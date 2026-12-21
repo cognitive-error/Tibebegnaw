@@ -3,6 +3,15 @@ const statusMessage = document.querySelector("#analysis-status");
 const resultsSection = document.querySelector("#results");
 const submitButton = researchForm?.querySelector('button[type="submit"]');
 
+fetch("/api/providers")
+  .then(response => response.ok ? response.json() : null)
+  .then(data => {
+    if (!data?.status) return;
+    const provider = data.status.provider === "gemini" ? "Gemini" : data.status.provider;
+    statusMessage.textContent = "AI provider: " + provider + ". Ready when you are.";
+  })
+  .catch(() => {});
+
 function makeText(tag, className, value) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -57,6 +66,7 @@ function renderList(container, items, emptyMessage) {
 
 function renderResults(data) {
   const summary = document.querySelector("#result-summary");
+  const originalHypothesis = document.querySelector("#original-hypothesis");
   const verdict = document.querySelector("#result-verdict");
   const retrievalStatus = document.querySelector("#retrieval-status");
   const supporting = document.querySelector("#supporting-evidence");
@@ -69,6 +79,11 @@ function renderResults(data) {
   summary.textContent = data.summary || "The investigation is complete.";
   verdict.textContent = data.verdict || "Inconclusive";
   verdict.dataset.verdict = (data.verdict || "inconclusive").toLowerCase();
+  if (originalHypothesis) {
+    originalHypothesis.textContent = data.research_idea
+      ? "Original hypothesis: " + data.research_idea
+      : "";
+  }
 
   const retrieval = data.retrieval || {};
   const screening = data.screening || {};

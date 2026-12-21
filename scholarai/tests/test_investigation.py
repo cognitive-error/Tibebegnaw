@@ -394,3 +394,36 @@ def test_medical_query_generation_handles_diverse_hypotheses(hypothesis):
     assert queries
     assert queries[0] == hypothesis
     assert len(queries) <= 8
+
+
+def test_investigation_pico_preserves_numbers_units_and_original_hypothesis():
+    from app.services.medical_search import decompose_pico
+
+    hypothesis = (
+        "Four-week exposure to 5 mg of treatment reduces hippocampal "
+        "BDNF expression and impairs memory consolidation in 100 adults."
+    )
+    pico = decompose_pico(hypothesis)
+    assert pico["original_hypothesis"] == hypothesis
+    assert "5 mg" in pico["measurements"]
+    assert "100 adults" in pico["measurements"] or "4-week" in " ".join(pico["measurements"])
+
+
+def test_provider_status_and_retrieve_routes_do_not_expose_keys():
+    app = create_app(TestConfig)
+    with app.test_client() as client:
+        provider_response = client.get("/api/providers")
+        health_response = client.get("/api/health")
+    provider = provider_response.get_json()
+    assert provider["status"]["provider"] == "gemini"
+    assert "test-gemini-key" not in provider_response.text
+    assert health_response.status_code == 200
+
+
+def test_sqlite_storage_round_trip(tmp_path):
+    from app.services.storage import load_investigation, save_investigation
+
+    database = str(tmp_path / "scholarai.db")
+    report = {"verdict": "Mixed evidence", "research_idea": "A test hypothesis"}
+    assert save_investigation(database, "test-id", "A test hypothesis", report)
+    assert load_investigation(database, "test-id") == report

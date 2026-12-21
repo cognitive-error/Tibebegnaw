@@ -19,6 +19,8 @@ def create_app(config_class=Config):
             "integrations": {
                 "scholarxiv_configured": bool(app.config.get("SCHOLARXIV_API_KEY")),
                 "gemini_configured": bool(app.config.get("GEMINI_API_KEY")),
+                "direct_sources_enabled": bool(app.config.get("DIRECT_SCIENTIFIC_SOURCES")),
+                "database_configured": bool(app.config.get("DATABASE_PATH")),
             },
         })
 

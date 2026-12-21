@@ -5,6 +5,9 @@ from app.services.research import categorize_paper
 from app.services.medical_search import score_medical_relevance
 from app.services.scholarxiv import search_papers
 import time
+import uuid
+
+from app.services.storage import save_investigation
 
 
 def _paper_reference(paper, analyzed=True):
@@ -34,7 +37,7 @@ def _screening_summary(papers):
     return counts
 
 
-def _empty_report(idea, retrieval, papers, message):
+def _empty_report(idea, retrieval, papers, message, investigation_id=None):
     limitations = [message]
     if retrieval.get("note"):
         limitations.append(str(retrieval["note"]))
@@ -57,23 +60,28 @@ def _empty_report(idea, retrieval, papers, message):
         "retrieval": retrieval,
         "providers": {"literature": "ScholarXIV", "analysis": "Google Gemini"},
         "knowledge_graph": assemble_knowledge_graph(idea, papers, {}),
+        "investigation_id": investigation_id,
     }
 
 
 def investigate(idea, config):
     investigation_started = time.perf_counter()
+    investigation_id = str(uuid.uuid4())
     papers, retrieval = search_papers(idea, config, include_metadata=True)
 
     if not papers:
         retrieval["investigation_duration_seconds"] = round(
             time.perf_counter() - investigation_started, 3
         )
-        return _empty_report(
+        report = _empty_report(
             idea,
             retrieval,
             papers,
             "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
+            investigation_id,
         )
+        save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
+        return report
 
     pico = retrieval.get("pico") or {}
     for paper in papers:
@@ -131,12 +139,15 @@ def investigate(idea, config):
         retrieval["investigation_duration_seconds"] = round(
             time.perf_counter() - investigation_started, 3
         )
-        return _empty_report(
+        report = _empty_report(
             idea,
             retrieval,
             papers,
             "Papers were retrieved, but none had enough topical overlap with the hypothesis and a usable abstract to justify evidence analysis. The hypothesis remains unassessed.",
+            investigation_id,
         )
+        save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
+        return report
 
     try:
         max_analysis = max(
@@ -202,5 +213,16 @@ def investigate(idea, config):
     }
     retrieval["investigation_duration_seconds"] = round(
         time.perf_counter() - investigation_started, 3
+    )
+    report["investigation_id"] = investigation_id
+    report.setdefault("provider_status", {
+        "literature": "ScholarXIV",
+        "analysis": "Google Gemini",
+    })
+    save_investigation(
+        config.get("DATABASE_PATH", ""),
+        investigation_id,
+        idea,
+        report,
     )
     return report
