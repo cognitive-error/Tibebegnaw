@@ -12,6 +12,29 @@ fetch("/api/providers")
   })
   .catch(() => {});
 
+async function readJsonResponse(response) {
+  const body = await response.text();
+  if (!body.trim()) {
+    throw new Error(response.ok
+      ? "The server returned an empty response. Please try again."
+      : "The server could not complete the request (HTTP " + response.status + "). Please try again.");
+  }
+
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    throw new Error(
+      "The server returned an invalid response (HTTP " + response.status + "). Please try again."
+    );
+  }
+
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("The server returned an unexpected response. Please try again.");
+  }
+  return data;
+}
+
 function makeText(tag, className, value) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -139,7 +162,7 @@ if (researchForm && statusMessage) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ research_idea: idea }),
       });
-      const data = await response.json();
+      const data = await readJsonResponse(response);
       if (!response.ok) throw new Error(data.error || "The investigation failed.");
       renderResults(data);
       statusMessage.textContent =
