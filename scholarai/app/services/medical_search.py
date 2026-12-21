@@ -52,7 +52,7 @@ def is_medical_hypothesis(hypothesis):
     return "Medicine and health" in detect_research_domains(text) or any(
         term in text for term in (
             "sleep", "memory", "attention", "cognitive", "blood pressure",
-            "diabetes", "cancer", "patient", "clinical", "disease", "health",
+            "diabetes", "hypertension", "cancer", "patient", "clinical", "disease", "health",
             "infection", "mortality", "symptom", "treatment", "therapy",
             "exercise", "nutrition", "pregnancy", "heart", "lung",
         )
@@ -68,6 +68,7 @@ def decompose_pico(hypothesis):
     # Exposure/intervention is inferred from common relational constructions.
     exposure = ""
     patterns = (
+        r"\b(?:does|do|did|is|are)\s+(.+?)\s+(?:improve|improves|improved|increase|increases|increased|decrease|decreases|reduce|reduces|affect|affects)\b",
         r"(?:exposure to|exposed to|use of|using|consumption of|intake of)\s+([^,.;]+)",
         r"(?:sleeping|sleep)\s+(?:for|of|at least|less than)\s+(.+?)(?:\s+(?:perform|improve|increase|decrease|compared|than|while|who)\b|[,. ;]|$)",
         r"(?:higher|increased|greater|lower|reduced)\s+([^,.;]+?)\s+(?:is|are|was|were|may|can)",
@@ -116,7 +117,7 @@ def decompose_pico(hypothesis):
         "study_designs": study_designs,
         "study_designs_explicit": study_designs_explicit,
         "medical_fields": medical_domains or (["Medicine and health"] if any(
-            term in text for term in ("sleep", "memory", "patient", "disease", "health", "clinical", "blood", "diabetes")
+            term in text for term in ("sleep", "memory", "patient", "disease", "health", "clinical", "blood", "diabetes", "hypertension", "cancer", "exercise", "nutrition", "infection")
         ) else []),
         "extraction_method": "heuristic",
     }
