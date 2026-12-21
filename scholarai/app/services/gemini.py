@@ -11,33 +11,64 @@ from app.services.errors import IntegrationError
 logger = logging.getLogger(__name__)
 
 
-def _post_with_retry(url, headers, body, timeout, attempts=3):
+def _post_with_retry(url, headers, body, timeout, attempts=2):
+    """Send a bounded Gemini request.
+
+    Timeouts are not retried: the upstream request may still be running, and
+    immediately repeating a long generation wastes the caller's time/quota.
+    Retry only transient HTTP failures and connection-establishment errors.
+    """
+    attempts = max(1, min(int(attempts), 3))
+    retryable_statuses = {429}
     last_error = None
+
     for attempt in range(attempts):
+        started = time.perf_counter()
         try:
             response = requests.post(url, headers=headers, json=body, timeout=timeout)
-            if response.status_code in (429, 500, 502, 503, 504) and attempt + 1 < attempts:
+            elapsed = time.perf_counter() - started
+            logger.info(
+                "Gemini request completed: status=%s duration_seconds=%.2f attempt=%s/%s",
+                response.status_code, elapsed, attempt + 1, attempts,
+            )
+            if response.status_code in retryable_statuses and attempt + 1 < attempts:
                 retry_after = response.headers.get("Retry-After")
                 try:
-                    delay = float(retry_after) if retry_after else 0.5 * (2 ** attempt)
+                    delay = min(3.0, max(0.0, float(retry_after))) if retry_after else 0.5 * (2 ** attempt)
                 except (TypeError, ValueError):
                     delay = 0.5 * (2 ** attempt)
+                logger.warning(
+                    "Retrying transient Gemini HTTP %s response after %.1f seconds",
+                    response.status_code, delay,
+                )
                 time.sleep(delay)
                 continue
             return response
-        except requests.exceptions.Timeout as exc:
+        except requests.exceptions.Timeout:
+            elapsed = time.perf_counter() - started
+            logger.warning("Gemini request timed out after %.2f seconds; not retrying", elapsed)
+            raise
+        except requests.exceptions.ConnectionError as exc:
             last_error = exc
             if attempt + 1 < attempts:
-                time.sleep(0.5 * (2 ** attempt))
+                delay = min(2.0, 0.5 * (2 ** attempt))
+                logger.warning("Gemini connection failed; retrying in %.1f seconds", delay)
+                time.sleep(delay)
                 continue
             raise
-        except requests.exceptions.RequestException as exc:
-            last_error = exc
-            if attempt + 1 < attempts:
-                time.sleep(0.5 * (2 ** attempt))
-                continue
+        except requests.exceptions.RequestException:
+            logger.exception("Non-retryable Gemini request error")
             raise
+
     raise last_error
+
+
+def _request_timeout(config):
+    """Cap per-call waits so sequential analysis stages fit serverless limits."""
+    try:
+        return max(1.0, min(float(config.get("GEMINI_TIMEOUT", 45)), 45.0))
+    except (TypeError, ValueError):
+        return 45.0
 
 
 def _title_key(value):
@@ -149,7 +180,8 @@ Supplied papers:
             url,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             body=body,
-            timeout=float(config.get("GEMINI_TIMEOUT", 90)),
+            timeout=_request_timeout(config),
+            attempts=config.get("GEMINI_MAX_ATTEMPTS", 2),
         )
     except requests.exceptions.Timeout as exc:
         logger.exception("Gemini API request timed out")
@@ -259,7 +291,7 @@ def analyze_evidence(idea, papers, config):
             "references": [], "paper_assessments": [],
         }
 
-    batch_size = max(2, min(int(config.get("GEMINI_BATCH_SIZE", 6)), 12))
+    batch_size = max(2, min(int(config.get("GEMINI_BATCH_SIZE", 4)), 12))
     workers = max(1, min(int(config.get("GEMINI_MAX_WORKERS", 2)), 3))
     batches = [usable[i:i + batch_size] for i in range(0, len(usable), batch_size)]
     if len(batches) == 1:
