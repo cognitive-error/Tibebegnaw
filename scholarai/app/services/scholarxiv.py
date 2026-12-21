@@ -14,7 +14,7 @@ from app.services.hypothesis import (
 )
 
 from app.services.errors import IntegrationError
-from app.services.medical_search import apply_medical_filters, decompose_pico, generate_medical_queries
+from app.services.medical_search import apply_medical_filters, decompose_pico, generate_medical_queries, is_medical_hypothesis
 
 
 logger = logging.getLogger(__name__)
@@ -147,7 +147,7 @@ def _deduplicate_papers(papers):
 def build_search_queries(idea, config=None):
     """Build focused medical PICO queries or retain general research expansion."""
     domains = detect_research_domains(idea)
-    if "Medicine and health" in domains:
+    if is_medical_hypothesis(idea):
         pico = decompose_pico(idea)
         try:
             max_queries = max(1, min(int((config or {}).get("MEDICAL_SEARCH_MAX_QUERIES", 8)), 12))
@@ -226,7 +226,7 @@ def search_papers(idea, config, include_metadata=False):
         )
 
     started_at = time.perf_counter()
-    pico = decompose_pico(idea) if "Medicine and health" in detect_research_domains(idea) else {}
+    pico = decompose_pico(idea) if is_medical_hypothesis(idea) else {}
     queries = build_search_queries(idea, config)
     if not queries:
         raise IntegrationError(
