@@ -102,6 +102,7 @@ def decompose_pico(hypothesis):
         name for name, terms in STUDY_DESIGN_TERMS.items()
         if any(term.casefold() in text for term in terms)
     ]
+    study_designs_explicit = bool(study_designs)
     if not study_designs:
         study_designs = ["cohort", "cross-sectional", "case-control", "systematic review"]
 
@@ -113,6 +114,7 @@ def decompose_pico(hypothesis):
         "comparator": comparator,
         "outcome": outcome,
         "study_designs": study_designs,
+        "study_designs_explicit": study_designs_explicit,
         "medical_fields": medical_domains or (["Medicine and health"] if any(
             term in text for term in ("sleep", "memory", "patient", "disease", "health", "clinical", "blood", "diabetes")
         ) else []),
@@ -182,11 +184,17 @@ def score_medical_relevance(paper, pico, weights=None):
         if not term:
             scores[key] = None
         else:
-            aliases = PICO_SYNONYMS.get(term, ())
+            aliases = list(PICO_SYNONYMS.get(term, ()))
+            if key == "exposure" and ("sleep" in term or re.search(r"\\d+\\s*hours?", term)):
+                aliases.extend(PICO_SYNONYMS["sleep duration"])
+            if key == "outcome" and "memory" in term:
+                aliases.extend(PICO_SYNONYMS["memory"])
+            if key == "population" and "university" in term:
+                aliases.extend(("college students", "undergraduate students", "higher education students"))
             scores[key] = 1.0 if term in text or any(a.casefold() in text for a in aliases) else 0.0
 
     designs = pico.get("study_designs") or []
-    if not designs:
+    if not designs or not pico.get("study_designs_explicit"):
         scores["study_design"] = None
     else:
         design_text = " ".join((str(paper.get("study_type") or ""), text)).casefold()
