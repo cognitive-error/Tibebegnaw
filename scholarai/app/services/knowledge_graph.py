@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 from app.services.errors import IntegrationError
+from app.services.gemini import _post_with_retry
 
 
 logger = logging.getLogger(__name__)
@@ -435,11 +436,12 @@ Supplied papers:
         "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
     ).rstrip("/")
     try:
-        response = requests.post(
+        response = _post_with_retry(
             f"{base_url}/models/{model}:generateContent",
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            json=body,
-            timeout=float(config.get("GEMINI_TIMEOUT", 90)),
+            body=body,
+            timeout=float(config.get("GEMINI_TIMEOUT", 45)),
+            attempts=config.get("GEMINI_MAX_ATTEMPTS", 2),
         )
     except requests.exceptions.Timeout as exc:
         logger.warning("Knowledge graph analysis timed out")
@@ -473,8 +475,8 @@ Supplied papers:
 
 def analyze_knowledge_graph(idea, papers, config):
     """Extract a larger graph in bounded batches and merge overlapping concepts safely."""
-    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 20), 20, 1, 40)
-    batch_size = _bounded_int(config.get("GEMINI_KG_BATCH_SIZE", 6), 6, 2, 10)
+    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 8), 8, 1, 40)
+    batch_size = _bounded_int(config.get("GEMINI_KG_BATCH_SIZE", 4), 4, 2, 10)
     workers = _bounded_int(config.get("GEMINI_KG_MAX_WORKERS", 2), 2, 1, 3)
     usable = [
         p for p in papers
