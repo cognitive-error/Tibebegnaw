@@ -18,6 +18,8 @@ def _paper_reference(paper, analyzed=True):
         "study_type": paper.get("study_type", ""),
         "relevance_level": paper.get("relevance_level", ""),
         "relevance_score": paper.get("relevance_score", 0),
+        "medical_relevance_score": paper.get("medical_relevance_score"),
+        "medical_relevance_components": paper.get("medical_relevance_components", {}),
         "used_in_analysis": analyzed,
     }
 
@@ -87,9 +89,14 @@ def investigate(idea, config):
         paper for paper in papers
         if isinstance(paper.get("abstract"), str) and paper["abstract"].strip()
     ]
+    try:
+        medical_threshold = float(config.get("MEDICAL_SEARCH_RELEVANCE_THRESHOLD", 35))
+    except (TypeError, ValueError):
+        medical_threshold = 35.0
     selected = [
         paper for paper in analyzable
         if paper.get("relevance_level") in {"direct", "partial"}
+        or (pico and paper.get("medical_relevance_score", 0) >= medical_threshold)
     ]
     selected.sort(
         key=lambda paper: (
