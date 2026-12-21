@@ -25,12 +25,22 @@
         </p>
 
         <form id="research-form" class="research-form">
-          <label for="research-idea">Your medical or biomedical hypothesis</label>
-          <textarea id="research-idea" name="research_idea" rows="6"
-            maxlength="4000" placeholder="Example: Among adults with type 2 diabetes, does regular physical activity improve glycemic control?" required></textarea>
+          <div class="composer-heading">
+            <div>
+              <label for="research-idea">Research hypothesis</label>
+              <p>Write a clear, testable medical or biomedical question.</p>
+            </div>
+            <span class="composer-tag">HYPOTHESIS INPUT</span>
+          </div>
+          <div class="hypothesis-editor">
+            <span class="editor-prompt" aria-hidden="true">H₀ / H₁</span>
+            <textarea id="research-idea" name="research_idea" rows="5"
+              maxlength="4000" placeholder="Example: Among adults with type 2 diabetes, does regular physical activity improve glycemic control?" required></textarea>
+            <div class="editor-hint"><span>Be specific about population, exposure, and outcome.</span><span>MAX 4,000 CHARACTERS</span></div>
+          </div>
           <div class="form-footer">
-            <span class="muted">Up to 4,000 characters</span>
-            <button type="submit">Investigate</button>
+            <span class="muted"><span class="status-dot"></span> Ready to analyze · Medical research only</span>
+            <button type="submit"><span>Run investigation</span><span aria-hidden="true">↗</span></button>
           </div>
         </form>
 

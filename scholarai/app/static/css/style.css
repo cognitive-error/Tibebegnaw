@@ -183,3 +183,132 @@ h2 { margin: 0 0 14px; font-size: 2rem; letter-spacing: -.03em; }
 .evidence-paper-detail p { line-height:1.5; }
 .evidence-direction { color:var(--primary); font-weight:700; }
 @media(max-width:760px) { .evidence-explorer-grid { grid-template-columns:1fr; } }
+
+
+/* ScholarAI dark research workspace — UI-only overrides */
+:root {
+  color-scheme: dark;
+  --background: #090a0c;
+  --surface: #111316;
+  --text: #f4f4f2;
+  --muted: #96999f;
+  --border: #292c31;
+  --primary: #ff7a1a;
+  --primary-hover: #ff9144;
+  --accent-soft: rgba(255,122,26,.12);
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(255,122,26,.12), transparent 42%),
+    var(--background);
+  color: var(--text);
+}
+.container { width: min(1100px, calc(100% - 44px)); padding-top: 28px; }
+.brand { gap: 12px; letter-spacing: -.02em; }
+.brand-mark {
+  width: 42px; height: 42px; border-radius: 12px;
+  background: linear-gradient(145deg,#ff9a43,#f0640b);
+  color: #17100a; box-shadow: 0 8px 28px rgba(255,122,26,.2);
+}
+.brand-caption { padding-left: 14px; border-left: 1px solid var(--border); }
+.hero { max-width: 850px; margin: 82px auto 58px; }
+.eyebrow { color: #ff8a36; letter-spacing: .16em; }
+h1 { max-width: 790px; font-size: clamp(2.45rem,6.4vw,4.45rem); line-height: 1.02; }
+.tagline { max-width: 720px; color: #a6a8ad; font-size: 1.04rem; }
+.research-form {
+  gap: 18px; padding: 25px; border: 1px solid #34302c; border-radius: 18px;
+  background: linear-gradient(145deg,rgba(255,122,26,.055),transparent 38%),#111316;
+  box-shadow: 0 22px 70px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.025);
+}
+.composer-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.composer-heading label { display:block; font-size:1.02rem; font-weight:750; }
+.composer-heading p { margin:6px 0 0; color:var(--muted); font-size:.88rem; }
+.composer-tag {
+  padding:7px 10px; border:1px solid rgba(255,122,26,.25); border-radius:7px;
+  background:var(--accent-soft); color:#ff9a50; font-size:.65rem; font-weight:800;
+  letter-spacing:.12em; white-space:nowrap;
+}
+.hypothesis-editor {
+  position:relative; overflow:hidden; padding:16px 17px 12px;
+  border:1px solid #38332e; border-radius:12px;
+  background:linear-gradient(120deg,rgba(255,122,26,.045),transparent 45%),#0b0d0f;
+  transition:border-color .18s,box-shadow .18s;
+}
+.hypothesis-editor:focus-within {
+  border-color:#b95b20; box-shadow:0 0 0 3px rgba(255,122,26,.1);
+}
+.editor-prompt {
+  display:inline-block; margin-bottom:10px; padding:4px 8px; border-radius:5px;
+  background:#24201c; color:#ff9a50; font-family:ui-monospace,monospace;
+  font-size:.72rem; font-weight:800; letter-spacing:.08em;
+}
+.research-form textarea {
+  display:block; width:100%; min-height:145px; resize:vertical; padding:4px 0 12px;
+  border:0; border-radius:0; outline:0; background:transparent; color:#f5f2ee;
+  font:inherit; font-size:1rem; line-height:1.75;
+}
+.research-form textarea::placeholder { color:#666970; opacity:1; }
+.research-form textarea:focus { outline:0; border:0; box-shadow:none; }
+.editor-hint {
+  display:flex; justify-content:space-between; gap:12px; padding-top:10px;
+  border-top:1px solid #25282c; color:#777b82; font-size:.7rem;
+}
+.editor-hint span:last-child { color:#a66a42; font-family:ui-monospace,monospace; letter-spacing:.06em; white-space:nowrap; }
+.form-footer { align-items:center; }
+.form-footer .muted { display:flex; align-items:center; gap:8px; }
+.status-dot { width:7px; height:7px; border-radius:50%; background:#ff872e; box-shadow:0 0 10px rgba(255,135,46,.55); }
+button {
+  display:inline-flex; align-items:center; justify-content:center; gap:14px;
+  border:1px solid #ff8b38; border-radius:9px; padding:12px 18px;
+  background:linear-gradient(135deg,#ff913f,#f36b12); color:#1b110a;
+  box-shadow:0 7px 22px rgba(255,122,26,.16); transition:transform .18s,filter .18s;
+}
+button:hover { background:linear-gradient(135deg,#ffa45d,#ff7a1a); filter:brightness(1.05); transform:translateY(-1px); }
+button:disabled { opacity:.65; cursor:wait; transform:none; }
+.status { color:#a4a6ab; }
+.results { margin-top:64px; }
+h2 { color:#f6f4f1; }
+.result-summary { color:#c2c2c0; }
+.result-panel,.research-form {
+  border-color:#2c2e32; background-color:var(--surface);
+}
+.verdict { background:#24262a; color:#d5d5d2; }
+.verdict[data-verdict="supported"] { background:#173a2b; color:#8de0b2; }
+.verdict[data-verdict="refuted"] { background:#44251e; color:#ff9b82; }
+.result-panel h3,.evidence-card h4 { color:#f1efec; }
+.evidence-card { border-color:#2b2e32; }
+.evidence-card a,.graph-source-list a { color:#ff984d; }
+.disclaimer,.muted { color:#999da4; }
+.graph-stat,.knowledge-node-details,#knowledge-stat-details,.graph-explorer-controls,
+.knowledge-graph-tree { background:#15171a; border-color:#303238; }
+.knowledge-graph-network { border-color:#303238; background:radial-gradient(circle at 50% 45%,#1a1c20 0,#101215 76%); }
+.graph-toolbar .view-button { background:#25272b; color:#d9d9d6; }
+.graph-toolbar .view-button.is-active { background:#f47a20; color:#1a1009; }
+.graph-toolbar .secondary-button,.stat-detail-item {
+  background:#17191c; color:#e6e4e1; border-color:#35383d;
+}
+.graph-explorer-controls input,.graph-explorer-controls select,
+.evidence-paper-detail,.tree-item { background:#101215; color:#eceae6; border-color:#33363b; }
+.tree-root { background:rgba(255,122,26,.14); color:#ffad70; }
+.tree-edge-evidence { background:#1b1d20; color:#c1c1bd; border-color:#b9652e; }
+.legend-hypothesis { background:#ff8a36; }
+.legend-exposure { background:#f4b477; }
+.legend-mechanism { background:#8bc8a5; }
+.legend-outcome { background:#e28a78; }
+.legend-claim { background:#ffca78; }
+.legend-paper { background:#aeb4c0; }
+.legend-gap { background:#d58a8a; }
+.legend-line { border-color:#ff795e; }
+#knowledge-stat-details { background:#15171a; }
+@media (max-width:680px) {
+  .container { width:calc(100% - 28px); padding-top:18px; }
+  .hero { margin:54px auto 42px; }
+  .research-form { padding:18px; }
+  .composer-heading { flex-direction:column; }
+  .composer-tag { align-self:flex-start; }
+  .editor-hint { flex-direction:column; gap:5px; }
+  .form-footer { align-items:stretch; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; }
+}
