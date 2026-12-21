@@ -4,6 +4,7 @@ from app.services.knowledge_graph import analyze_knowledge_graph, assemble_knowl
 from app.services.research import categorize_paper
 from app.services.medical_search import score_medical_relevance
 from app.services.scholarxiv import search_papers
+import time
 
 
 def _paper_reference(paper, analyzed=True):
@@ -59,9 +60,13 @@ def _empty_report(idea, retrieval, papers, message):
 
 
 def investigate(idea, config):
+    investigation_started = time.perf_counter()
     papers, retrieval = search_papers(idea, config, include_metadata=True)
 
     if not papers:
+        retrieval["investigation_duration_seconds"] = round(
+            time.perf_counter() - investigation_started, 3
+        )
         return _empty_report(
             idea,
             retrieval,
@@ -177,4 +182,7 @@ def investigate(idea, config):
         "literature": "ScholarXIV",
         "analysis": "Google Gemini",
     }
+    retrieval["investigation_duration_seconds"] = round(
+        time.perf_counter() - investigation_started, 3
+    )
     return report
