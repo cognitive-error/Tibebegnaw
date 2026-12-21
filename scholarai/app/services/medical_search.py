@@ -186,6 +186,9 @@ def score_medical_relevance(paper, pico, weights=None):
             scores[key] = None
         else:
             aliases = list(PICO_SYNONYMS.get(term, ()))
+            for canonical, alternatives in PICO_SYNONYMS.items():
+                if canonical in term:
+                    aliases.extend(alternatives)
             if key == "exposure" and ("sleep" in term or ("hour" in term and any(char.isdigit() for char in term))):
                 aliases.extend(PICO_SYNONYMS["sleep duration"])
             if key == "outcome" and "memory" in term:
