@@ -3,7 +3,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 from app.services.investigation import investigate
 from app.services.errors import IntegrationError
 from app.services.provider import provider_status, check_provider
-from app.services.storage import load_investigation
+from app.services.storage import load_investigation\nfrom app.services.medical_scope import is_medical_research_question
 
 main_bp = Blueprint("main", __name__)
 
@@ -21,7 +21,7 @@ def investigate_route():
     if not isinstance(research_idea, str) or not research_idea.strip():
         return jsonify({"error": "Please enter a research question or hypothesis."}), 400
 
-    if len(research_idea.strip()) > 4000:
+    if not is_medical_research_question(research_idea):\n        return jsonify({\n            "error": "ScholarAI investigates medical and biomedical research only. Please enter a hypothesis related to human health, disease, clinical care, public health, or biomedical science.",\n            "code": "NON_MEDICAL_HYPOTHESIS",\n        }), 422\n\n    if len(research_idea.strip()) > 4000:
         return jsonify({"error": "Your research idea is too long. Please keep it under 4,000 characters."}), 400
 
     try:
