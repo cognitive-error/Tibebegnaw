@@ -6,6 +6,7 @@
     <title>ScholarAI — Research Investigation</title>
     <meta name="description" content="Investigate research ideas against scientific publications, claim by claim.">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+      <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   </head>
   <body>
     <main class="container">
@@ -47,6 +48,85 @@
           <span id="result-verdict" class="verdict">Inconclusive</span>
         </div>
         <p id="result-summary" class="result-summary"></p>
+        <p id="retrieval-status" class="muted"></p>
+
+        <section id="knowledge-map-panel" class="result-panel knowledge-map-panel" aria-labelledby="knowledge-map-title">
+          <div class="knowledge-map-heading">
+            <div>
+              <p class="eyebrow">Research intelligence</p>
+              <h3 id="knowledge-map-title">Scientific knowledge map</h3>
+              <p class="muted">Explore how concepts, claims, mechanisms, and papers connect.</p>
+            </div>
+            <div class="graph-toolbar" role="group" aria-label="Knowledge map view">
+              <button type="button" class="view-button is-active" data-graph-view="network">Network</button>
+              <button type="button" class="view-button" data-graph-view="tree">Knowledge tree</button>
+              <button type="button" id="graph-fit" class="secondary-button">Fit map</button>
+            </div>
+          </div>
+          <div class="graph-explorer-controls">
+            <label>Search the map
+              <input id="knowledge-search" type="search" placeholder="Find a concept, claim, or paper…" autocomplete="off">
+            </label>
+            <label>Node type
+              <select id="knowledge-type-filter">
+                <option value="all">All node types</option>
+                <option value="hypothesis">Hypothesis</option>
+                <option value="concept">Concepts</option>
+                <option value="claim">Claims</option>
+                <option value="paper">Papers</option>
+                <option value="research_gap">Research gaps</option>
+                <option value="limitation">Limitations</option>
+              </select>
+            </label>
+            <label>Evidence stance
+              <select id="knowledge-stance-filter">
+                <option value="all">All evidence</option>
+                <option value="supporting">Supporting</option>
+                <option value="opposing">Opposing</option>
+                <option value="mixed">Mixed</option>
+                <option value="unclear">Unclear</option>
+              </select>
+            </label>
+            <div class="graph-export-actions">
+              <button type="button" id="graph-export-json" class="secondary-button">Export JSON</button>
+              <button type="button" id="graph-export-csv" class="secondary-button">Export connections CSV</button>
+            </div>
+          </div>
+          <div class="graph-legend" aria-label="Knowledge graph legend">
+            <span><i class="legend-dot legend-hypothesis"></i>Hypothesis</span>
+            <span><i class="legend-dot legend-exposure"></i>Exposure</span>
+            <span><i class="legend-dot legend-mechanism"></i>Mechanism</span>
+            <span><i class="legend-dot legend-outcome"></i>Outcome</span>
+            <span><i class="legend-dot legend-claim"></i>Claim</span>
+            <span><i class="legend-dot legend-paper"></i>Paper</span>
+            <span><i class="legend-dot legend-gap"></i>Gap / limitation</span>
+            <span><i class="legend-line legend-conflict"></i>Contradiction</span>
+          </div>
+          <div id="knowledge-graph-stats" class="graph-stats" aria-live="polite"></div>
+          <div id="knowledge-graph-network" class="knowledge-graph-network" role="img" aria-label="Interactive scientific knowledge network"></div>
+          <div class="tree-toolbar">
+            <button type="button" id="tree-expand-all" class="secondary-button">Expand all branches</button>
+            <button type="button" id="tree-collapse-all" class="secondary-button">Collapse all branches</button>
+          </div>
+          <div id="knowledge-graph-tree" class="knowledge-graph-tree" hidden></div>
+          <aside id="knowledge-node-details" class="knowledge-node-details" aria-live="polite">
+            <strong>Explore the map</strong>
+            <p class="muted">Select a node or connection to inspect its evidence and source papers.</p>
+          </aside>
+          <p id="knowledge-graph-notice" class="disclaimer"></p>
+        </section>
+
+        <section class="result-panel evidence-explorer" aria-labelledby="evidence-explorer-title">
+          <h3 id="evidence-explorer-title">Evidence linked to the knowledge graph</h3>
+          <p class="muted">Expand a paper to inspect its citation and open the original source. Classifications reflect extracted claims, not independent proof.</p>
+          <div class="evidence-explorer-grid">
+            <section><h4>Supporting evidence</h4><div id="kg-supporting-papers"></div></section>
+            <section><h4>Opposing evidence</h4><div id="kg-opposing-papers"></div></section>
+            <section><h4>Mixed and inconclusive evidence</h4><div id="kg-mixed-papers"></div></section>
+            <section><h4>Research gaps</h4><div id="kg-research-gaps"></div></section>
+            <section><h4>Limitations and uncertainty</h4><div id="kg-limitations"></div></section>
+          </div>
+        </section>
 
         <div class="results-grid">
           <section class="result-panel">
@@ -65,10 +145,14 @@
             <h3>Study quality and limitations</h3>
             <div id="study-limitations"></div>
           </section>
+          <section class="result-panel">
+            <h3>Paper categorization and study assessment</h3>
+            <div id="paper-assessments"></div>
+          </section>
         </div>
 
         <section class="result-panel references-panel">
-          <h3>References</h3>
+          <h3>References used in analysis</h3>
           <div id="references"></div>
         </section>
         <p class="disclaimer">AI-generated research assistance is not a substitute for expert review. Verify each paper and its findings before relying on this report.</p>
