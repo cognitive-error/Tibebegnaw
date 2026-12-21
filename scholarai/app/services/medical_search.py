@@ -69,7 +69,7 @@ def decompose_pico(hypothesis):
     exposure = ""
     patterns = (
         r"(?:exposure to|exposed to|use of|using|consumption of|intake of)\s+([^,.;]+)",
-        r"(?:sleeping|sleep)\s+(?:for|of|at least|less than)\s+([^,.;]+)",
+        r"(?:sleeping|sleep)\s+(?:for|of|at least|less than)\s+(.+?)(?:\s+(?:perform|improve|increase|decrease|compared|than|while|who)\b|[,. ;]|$)",
         r"(?:higher|increased|greater|lower|reduced)\s+([^,.;]+?)\s+(?:is|are|was|were|may|can)",
     )
     for pattern in patterns:
@@ -81,6 +81,7 @@ def decompose_pico(hypothesis):
     outcome = ""
     outcome_patterns = (
         r"(?:improve|improves|improved|increase|increases|decrease|decreases|reduce|reduces|affect|affects|associated with)\s+([^,.;]+)",
+        r"(?:perform|performs|performed)\s+(?:better|worse|higher|lower)\s+(?:on|in)\s+(.+?)(?:\s+(?:than|compared)\b|[,. ;]|$)",
         r"(?:risk of|incidence of|prevalence of)\s+([^,.;]+)",
     )
     for pattern in outcome_patterns:
@@ -220,6 +221,20 @@ def apply_medical_filters(papers, config):
             paper for paper in result
             if not re.search(r"\b(19|20)\d{2}\b", str(paper.get("year") or paper.get("published") or ""))
             or int(re.search(r"\b(19|20)\d{2}\b", str(paper.get("year") or paper.get("published") or "")).group(0)) >= current_year - years
+        ]
+
+    requested_population = str(config.get("MEDICAL_SEARCH_POPULATION", "") or "").strip().casefold()
+    if requested_population:
+        result = [
+            paper for paper in result
+            if requested_population in " ".join((str(paper.get("title") or ""), str(paper.get("abstract") or ""))).casefold()
+        ]
+
+    requested_field = str(config.get("MEDICAL_SEARCH_FIELD", "") or "").strip().casefold()
+    if requested_field:
+        result = [
+            paper for paper in result
+            if requested_field in " ".join((str(paper.get("category") or ""), str(paper.get("title") or ""), str(paper.get("abstract") or ""))).casefold()
         ]
 
     requested_designs = config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "")
