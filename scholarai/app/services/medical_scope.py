@@ -31,7 +31,7 @@ MEDICAL_TERMS = (
 
 def is_medical_research_question(value):
     """Return True only when the input contains an explicit medical signal."""
-    text = re.sub(r"\\s+", " ", str(value or "").casefold()).strip()
+    text = re.sub(r"\s+", " ", str(value or "").casefold()).strip()
     if not text:
         return False
     return any(term in text for term in MEDICAL_TERMS)
