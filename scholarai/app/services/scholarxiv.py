@@ -364,8 +364,10 @@ def search_papers(idea, config, include_metadata=False):
             if page == 0
         ] or first_pages
 
-    if query_errors and not notes:
-        notes.append(f"{len(query_errors)} ScholarXIV query/page request(s) failed; results may be incomplete.")
+    if query_errors:
+        error_note = f"{len(query_errors)} ScholarXIV query/page request(s) failed; results may be incomplete."
+        if error_note not in notes:
+            notes.append(error_note)
 
     normalized = [
         paper for paper in (_normalize_paper(item) for item in raw_items)
