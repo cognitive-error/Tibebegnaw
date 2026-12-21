@@ -38,14 +38,15 @@ class Config:
     GEMINI_BASE_URL = os.getenv(
         "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
     ).rstrip("/")
-    GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "90"))
-    GEMINI_MAX_ANALYSIS_PAPERS = int(os.getenv("GEMINI_MAX_ANALYSIS_PAPERS", "20"))
-    GEMINI_BATCH_SIZE = int(os.getenv("GEMINI_BATCH_SIZE", "6"))
+    GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "45"))
+    GEMINI_MAX_ATTEMPTS = int(os.getenv("GEMINI_MAX_ATTEMPTS", "2"))
+    GEMINI_MAX_ANALYSIS_PAPERS = int(os.getenv("GEMINI_MAX_ANALYSIS_PAPERS", "8"))
+    GEMINI_BATCH_SIZE = int(os.getenv("GEMINI_BATCH_SIZE", "4"))
     GEMINI_MAX_WORKERS = int(os.getenv("GEMINI_MAX_WORKERS", "2"))
     GEMINI_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_MAX_ABSTRACT_CHARS", "3000"))
-    GEMINI_KG_MAX_PAPERS = int(os.getenv("GEMINI_KG_MAX_PAPERS", "20"))
+    GEMINI_KG_MAX_PAPERS = int(os.getenv("GEMINI_KG_MAX_PAPERS", "8"))
     GEMINI_KG_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_KG_MAX_ABSTRACT_CHARS", "2200"))
-    GEMINI_KG_BATCH_SIZE = int(os.getenv("GEMINI_KG_BATCH_SIZE", "6"))
+    GEMINI_KG_BATCH_SIZE = int(os.getenv("GEMINI_KG_BATCH_SIZE", "4"))
     GEMINI_KG_MAX_WORKERS = int(os.getenv("GEMINI_KG_MAX_WORKERS", "2"))
     DIRECT_SCIENTIFIC_SOURCES = os.getenv("DIRECT_SCIENTIFIC_SOURCES", "false").strip().lower() in {"1", "true", "yes"}
     CROSSREF_TIMEOUT = float(os.getenv("CROSSREF_TIMEOUT", "15"))
