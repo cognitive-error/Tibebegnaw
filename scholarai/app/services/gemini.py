@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
@@ -8,6 +9,35 @@ from app.services.errors import IntegrationError
 
 
 logger = logging.getLogger(__name__)
+
+
+def _post_with_retry(url, headers, body, timeout, attempts=3):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            response = requests.post(url, headers=headers, json=body, timeout=timeout)
+            if response.status_code in (429, 500, 502, 503, 504) and attempt + 1 < attempts:
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = float(retry_after) if retry_after else 0.5 * (2 ** attempt)
+                except (TypeError, ValueError):
+                    delay = 0.5 * (2 ** attempt)
+                time.sleep(delay)
+                continue
+            return response
+        except requests.exceptions.Timeout as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(0.5 * (2 ** attempt))
+                continue
+            raise
+        except requests.exceptions.RequestException as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(0.5 * (2 ** attempt))
+                continue
+            raise
+    raise last_error
 
 
 def _title_key(value):
@@ -115,10 +145,10 @@ Supplied papers:
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
     }
     try:
-        response = requests.post(
+        response = _post_with_retry(
             url,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            json=body,
+            body=body,
             timeout=float(config.get("GEMINI_TIMEOUT", 90)),
         )
     except requests.exceptions.Timeout as exc:

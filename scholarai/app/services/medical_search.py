@@ -10,6 +10,7 @@ from app.services.hypothesis import detect_research_domains
 
 
 PICO_SYNONYMS = {
+    "pm2.5": ("fine particulate matter", "particulate matter", "ambient particulate matter"),
     "sleep duration": ("sleep hours", "sleep time", "sleep deprivation", "sleep restriction"),
     "memory": ("working memory", "short-term memory", "memory performance", "cognitive function"),
     "attention": ("sustained attention", "attentional performance", "concentration"),
@@ -61,13 +62,16 @@ def is_medical_hypothesis(hypothesis):
 
 def decompose_pico(hypothesis):
     """Extract conservative, rule-based PICO fields from a medical hypothesis."""
-    original = _clean(hypothesis)
+    original = " ".join(str(hypothesis or "").split())
     text = original.casefold()
     population = _find_first(text, POPULATION_TERMS)
 
     # Exposure/intervention is inferred from common relational constructions.
     exposure = ""
     patterns = (
+        r"\b(?:sleep(?:ing)?|sleep duration)\b\s+(?:at least|less than|for|of)?\s*(\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:hours?|minutes?|days?|nights?|mg|%)?)",
+        r"\b(pm\s*2\.?5|fine particulate matter|particulate matter|air pollution)\b",
+        r"\b(?:chronic|acute|long-term|short-term)?\s*([^,;.]+?\b(?:exposure|intake|consumption|activity|smoking|vaccination|breastfeeding|nutrition))",
         r"\b(?:does|do|did|is|are)\s+(.+?)\s+(?:improve|improves|improved|increase|increases|increased|decrease|decreases|reduce|reduces|affect|affects)\b",
         r"(?:exposure to|exposed to|use of|using|consumption of|intake of)\s+([^,.;]+)",
         r"(?:sleeping|sleep)\s+(?:for|of|at least|less than)\s+(.+?)(?:\s+(?:perform|improve|increase|decrease|compared|than|while|who)\b|[,. ;]|$)",
@@ -81,6 +85,8 @@ def decompose_pico(hypothesis):
 
     outcome = ""
     outcome_patterns = (
+        r"\b(?:increases?|decreases?|reduces?|improves?|affects?|is associated with)\s+(.+?)\s+(?:through|via|mediated by)\b",
+        r"\bperform(?:s|ed)?\s+(?:better|worse|higher|lower)\s+(?:on|in)\s+(.+?)\s+(?:than|compared)\b",
         r"(?:improve|improves|improved|increase|increases|decrease|decreases|reduce|reduces|affect|affects|associated with)\s+([^,.;]+)",
         r"(?:perform|performs|performed)\s+(?:better|worse|higher|lower)\s+(?:on|in)\s+(.+?)(?:\s+(?:than|compared)\b|[,. ;]|$)",
         r"(?:risk of|incidence of|prevalence of)\s+([^,.;]+)",
@@ -109,11 +115,33 @@ def decompose_pico(hypothesis):
 
     domains = detect_research_domains(original)
     medical_domains = [d for d in domains if d == "Medicine and health" or d == "Biological and life sciences"]
+    measurements = re.findall(
+        r"\b(?:\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:hours?|minutes?|days?|weeks?|months?|years?|mg|mL|ng|µg|%|Hz|participants?|patients?|adults?)|(?:four|4)[ -]weeks?)\b",
+        original,
+        flags=re.IGNORECASE,
+    )
+    mechanisms = []
+    mechanism_match = re.search(
+        r"\b(?:through|via|mediated by)\s+([^,.;]+)",
+        original,
+        re.IGNORECASE,
+    )
+    if mechanism_match:
+        mechanisms = [_clean(mechanism_match.group(1))]
+    time_match = re.search(
+        r"\b(?:for|over|after)\s+(\d+(?:\.\d+)?\s*(?:hours?|minutes?|days?|weeks?|months?|years?|nights?))\b",
+        original,
+        re.IGNORECASE,
+    )
     return {
         "population": population,
         "exposure_intervention": exposure,
         "comparator": comparator,
         "outcome": outcome,
+        "mechanisms": mechanisms,
+        "measurements": measurements,
+        "time": _clean(time_match.group(1)) if time_match else "",
+        "original_hypothesis": original,
         "study_designs": study_designs,
         "study_designs_explicit": study_designs_explicit,
         "medical_fields": medical_domains or (["Medicine and health"] if any(
@@ -125,7 +153,7 @@ def decompose_pico(hypothesis):
 
 def generate_medical_queries(hypothesis, pico, max_queries=8):
     """Build focused medical queries while retaining the original hypothesis."""
-    original = _clean(hypothesis)
+    original = " ".join(str(hypothesis or "").split())
     if not original:
         return []
     candidates = [original[:500]]
@@ -133,7 +161,18 @@ def generate_medical_queries(hypothesis, pico, max_queries=8):
     exposure = pico.get("exposure_intervention", "")
     outcome = pico.get("outcome", "")
     comparator = pico.get("comparator", "")
+    mechanisms = [
+        token.strip() for token in re.split(r"\b(?:through|via|mediated by)\b", original, flags=re.IGNORECASE)
+        if token.strip()
+    ][1:]
+    measurements = re.findall(
+        r"\b\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:hours?|minutes?|days?|weeks?|months?|years?|mg|mL|ng|µg|%|Hz|participants?|patients?)\b",
+        original,
+        flags=re.IGNORECASE,
+    )
 
+    if "pm2.5" in exposure.casefold():
+        candidates.append(f"pm2.5 {outcome}".strip())
     core = [part for part in (population, exposure, outcome) if part]
     if len(core) >= 2:
         candidates.append(" ".join(core))
@@ -143,6 +182,16 @@ def generate_medical_queries(hypothesis, pico, max_queries=8):
         candidates.append(f"{population} {outcome}")
     if comparator and exposure:
         candidates.append(f"{exposure} {comparator}")
+    if population:
+        candidates.append(f"{population} study clinical observational")
+    if mechanisms:
+        for mechanism in mechanisms[:2]:
+            candidates.append(f"{exposure} {mechanism} {outcome}".strip())
+    for measurement in measurements[:2]:
+        candidates.append(f"{exposure} {outcome} {measurement}".strip())
+    if exposure and outcome:
+        candidates.append(f"{exposure} and {outcome} systematic review")
+        candidates.append(f"{exposure} and {outcome} conflicting studies")
 
     concepts = " ".join((exposure, outcome, original)).casefold()
     for canonical, alternatives in PICO_SYNONYMS.items():
@@ -156,8 +205,8 @@ def generate_medical_queries(hypothesis, pico, max_queries=8):
                     candidates.append(f"{alternative} {outcome}".strip())
 
     unique, seen = [], set()
-    for query in candidates:
-        query = _clean(query)
+    for index, query in enumerate(candidates):
+        query = original if index == 0 else _clean(query)
         key = re.sub(r"[^a-z0-9]+", " ", query.casefold()).strip()
         if key and key not in seen:
             seen.add(key)

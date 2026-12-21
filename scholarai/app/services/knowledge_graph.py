@@ -12,7 +12,10 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_CONCEPT_TYPES = {
     "exposure", "mechanism", "outcome", "population", "risk_factor",
-    "intervention", "method", "context", "biomarker", "other",
+    "intervention", "comparison", "biological_mechanism",
+    "molecular_mechanism", "neural_mechanism", "research_question",
+    "experimental_method", "evidence", "method", "context",
+    "biomarker", "other",
 }
 ALLOWED_STANCES = {"supporting", "opposing", "mixed", "unclear"}
 ALLOWED_PAPER_RELATIONS = {
@@ -397,7 +400,7 @@ omit the item. Prefer a smaller accurate graph over a large speculative one.
 Return ONLY valid JSON with this exact structure:
 {{
   "concepts": [
-    {{"name":"short canonical concept","type":"exposure|mechanism|outcome|population|risk_factor|intervention|method|context|biomarker|other","description":"what the supplied papers say","paper_titles":["exact title"]}}
+    {{"name":"short canonical concept","type":"exposure|mechanism|outcome|population|risk_factor|intervention|comparison|biological_mechanism|molecular_mechanism|neural_mechanism|research_question|experimental_method|biomarker|evidence|method|context|other","description":"what the supplied papers say","paper_titles":["exact title"]}}
   ],
   "claims": [
     {{"claim":"specific, bounded scientific claim","stance":"supporting|opposing|mixed|unclear","confidence":"high|moderate|low","evidence":"brief evidence-grounded explanation","paper_titles":["exact title"]}}

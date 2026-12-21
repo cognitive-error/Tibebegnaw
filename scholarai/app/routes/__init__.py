@@ -2,6 +2,8 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 
 from app.services.investigation import investigate
 from app.services.errors import IntegrationError
+from app.services.provider import provider_status, check_provider
+from app.services.storage import load_investigation
 
 main_bp = Blueprint("main", __name__)
 
@@ -34,3 +36,27 @@ def investigate_route():
             "error": "The investigation could not be completed because of an unexpected server error.",
             "code": "INTERNAL_ERROR",
         }), 500
+
+
+@main_bp.get("/api/investigate/<investigation_id>")
+def retrieve_investigation(investigation_id):
+    report = load_investigation(
+        current_app.config.get("DATABASE_PATH", ""),
+        investigation_id,
+    )
+    if report is None:
+        return jsonify({
+            "error": "Investigation not found.",
+            "code": "INVESTIGATION_NOT_FOUND",
+        }), 404
+    return jsonify(report)
+
+
+@main_bp.get("/api/providers")
+def providers_route():
+    status = provider_status(current_app.config)
+    availability = check_provider(current_app.config)
+    return jsonify({
+        "status": status,
+        "availability": availability,
+    })
