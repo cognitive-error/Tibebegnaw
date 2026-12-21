@@ -19,7 +19,7 @@ def _post_with_retry(url, headers, body, timeout, attempts=2):
     Retry only transient HTTP failures and connection-establishment errors.
     """
     attempts = max(1, min(int(attempts), 3))
-    retryable_statuses = {429, 500, 502, 503, 504}
+    retryable_statuses = {429}
     last_error = None
 
     for attempt in range(attempts):
@@ -61,6 +61,15 @@ def _post_with_retry(url, headers, body, timeout, attempts=2):
             raise
 
     raise last_error
+
+
+def _request_timeout(config):
+    """Cap per-call waits so sequential analysis stages fit serverless limits."""
+    try:
+        return max(1.0, min(float(config.get("GEMINI_TIMEOUT", 45)), 45.0))
+    except (TypeError, ValueError):
+        return 45.0
+
 
 def _title_key(value):
     return " ".join(str(value or "").casefold().split())
@@ -171,7 +180,7 @@ Supplied papers:
             url,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             body=body,
-            timeout=float(config.get("GEMINI_TIMEOUT", 45)),
+            timeout=_request_timeout(config),
             attempts=config.get("GEMINI_MAX_ATTEMPTS", 2),
         )
     except requests.exceptions.Timeout as exc:
