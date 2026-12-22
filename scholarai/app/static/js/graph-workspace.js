@@ -82,5 +82,32 @@
       }
     }
   };
+  // Drafts are session-local and explicitly marked as AI suggestions, never evidence.
+  let draftSequence = 0;
+  document.addEventListener("scholarai:research-draft", event => {
+    const {action, gap, sections} = event.detail || {};
+    if (!gap || !sections || !knowledgeNetwork || !currentKnowledgeGraph) return;
+    const graph = currentKnowledgeGraph;
+    const source = (graph.nodes || []).find(n => n.type === gap.type && n.label === gap.label);
+    if (!source) return;
+    const kinds = {hypotheses:"hypothesis", methodology:"methodology", critic:"limitation", recommendations:"research_question"};
+    const kind = kinds[action];
+    if (!kind) return;
+    const id = "ai_draft_" + (++draftSequence);
+    const title = {hypotheses:"AI hypothesis draft", methodology:"AI methodology draft", critic:"AI critique draft", recommendations:"AI recommendations draft"}[action];
+    const description = Object.entries(sections).map(([k,v]) => k.replaceAll("_"," ") + ": " + String(v)).join("\\n");
+    const node = {id, type:kind, label:title, description, origin:"ai_generated", sources:[]};
+    const edge = {id:id+"_link", source:source.id, target:id, relation:"ai_suggested", evidence:"AI-generated suggestion; not verified evidence.", sources:[]};
+    graph.nodes.push(node); graph.edges.push(edge);
+    const cy = knowledgeNetwork;
+    const pos = cy.getElementById(source.id).position();
+    cy.add({group:"nodes",data:node,position:{x:pos.x+110,y:pos.y+70}});
+    cy.add({group:"edges",data:{...edge,label:"AI suggestion"}});
+    cy.getElementById(id).addClass("ai-draft");
+    mode.value = "all"; relation.value = "";
+    $("knowledge-search").value = ""; $("knowledge-type-filter").value = "all"; $("knowledge-stance-filter").value = "all";
+    refresh(); update();
+    cy.elements().unselect(); cy.getElementById(id).select().emit("tap");
+  });
   refresh();
 })();
