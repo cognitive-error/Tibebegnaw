@@ -613,6 +613,7 @@ function downloadKnowledgeFile(filename, content, mimeType) {
 
 function bindKnowledgeGraphControls(graph) {
   currentKnowledgeGraph = graph || { nodes: [], edges: [], summary: {} };
+  window.refreshResearchWorkspace?.();
   ["knowledge-search", "knowledge-type-filter", "knowledge-stance-filter"].forEach(id => {
     const control = document.getElementById(id);
     if (!control) return;
