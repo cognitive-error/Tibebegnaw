@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 from app.services.errors import IntegrationError
-from app.services.gemini import _post_with_retry, _request_timeout
+from app.services.gemini import _request_timeout
+from app.services.ai_transport import generate_response as _generate_response
 
 
 logger = logging.getLogger(__name__)
@@ -370,7 +371,7 @@ def _merge_analysis_batches(analyses):
 
 
 def _analyze_knowledge_batch(idea, papers, config):
-    api_key = config.get("GEMINI_API_KEY")
+    api_key = config.get("ANTHROPIC_API_KEY") if config.get("AI_PROVIDER") == "claude" else config.get("GEMINI_API_KEY")
     if not api_key:
         raise IntegrationError(
             "GEMINI_NOT_CONFIGURED",
@@ -436,7 +437,7 @@ Supplied papers:
         "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
     ).rstrip("/")
     try:
-        response = _post_with_retry(
+        response = _generate_response(config,
             f"{base_url}/models/{model}:generateContent",
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             body=body,

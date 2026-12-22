@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 from app.services.errors import IntegrationError
+from app.services.ai_transport import generate_response as _generate_response
 
 
 logger = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ def _sanitize_paper_items(items, trusted, include_reason=False):
 
 
 def _analyze_batch(idea, papers, config):
-    api_key = config.get("GEMINI_API_KEY")
+    api_key = config.get("ANTHROPIC_API_KEY") if config.get("AI_PROVIDER") == "claude" else config.get("GEMINI_API_KEY")
     if not api_key:
         raise IntegrationError(
             "GEMINI_NOT_CONFIGURED",
@@ -176,7 +177,7 @@ Supplied papers:
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
     }
     try:
-        response = _post_with_retry(
+        response = _generate_response(config,
             url,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             body=body,
