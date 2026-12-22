@@ -270,7 +270,7 @@ def search_papers(idea, config, include_metadata=False):
     base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     url = f"{base_url}/api/v1/papers/search"
     try:
-        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 70)), 100))
+        max_results = max(70, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 70)), 100))
         max_pages = max(1, min(int(config.get("SCHOLARXIV_MAX_PAGES", 2)), 5))
         timeout = float(config.get("SCHOLARXIV_TIMEOUT", 25))
     except (TypeError, ValueError):
