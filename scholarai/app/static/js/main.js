@@ -363,17 +363,27 @@ function renderKnowledgeGraph(graph) {
       minZoom: 0.15,
       maxZoom: 3,
       wheelSensitivity: 0.18,
-      layout: { name: "preset", fit: false },
+      layout: { name: "cose", animate: true, animationDuration: 450, fit: true, padding: 35, nodeRepulsion: 12000, idealEdgeLength: 145, numIter: 1000 },
       style: researchGraphStyles(),
     });
     knowledgeNetwork.on("tap", "node", event => {
-      if (window.focusResearchNode) window.focusResearchNode(event.target.id());
-      else showKnowledgeDetails(event.target.data(), false);
+      const node = event.target;
+      knowledgeNetwork.elements().removeClass("graph-dim graph-neighbor");
+      const neighborhood = node.closedNeighborhood();
+      knowledgeNetwork.elements().not(neighborhood).addClass("graph-dim");
+      neighborhood.addClass("graph-neighbor");
+      showKnowledgeDetails(node.data(), false);
+      document.getElementById("knowledge-node-details").classList.add("inspector-open");
+    });
+    knowledgeNetwork.on("dbltap", "node", event => {
+      knowledgeNetwork.animate({fit:{eles:event.target.closedNeighborhood(), padding:70}}, {duration:350});
     });
     knowledgeNetwork.on("tap", "edge", event => showKnowledgeDetails(event.target.data(), true));
     knowledgeNetwork.on("tap", event => {
       if (event.target === knowledgeNetwork) {
-        document.getElementById("knowledge-node-details")?.classList.remove("inspector-open");
+        knowledgeNetwork.elements().removeClass("graph-dim graph-neighbor");
+        const details = document.querySelector("#knowledge-node-details");
+        details.replaceChildren(makeText("strong", "", "Knowledge map"), makeText("p", "muted", "Select a node or connection to inspect its evidence."));
       }
     });
   } else {
@@ -398,8 +408,7 @@ function renderKnowledgeGraph(graph) {
   });
   const fitButton = document.querySelector("#graph-fit");
   if (fitButton) fitButton.onclick = () => {
-    if (window.fitFocusedResearchGraph) window.fitFocusedResearchGraph();
-    else if (knowledgeNetwork) knowledgeNetwork.fit(undefined, 45);
+    if (knowledgeNetwork) knowledgeNetwork.fit(undefined, 45);
   };
   panel.hidden = false;
 }
@@ -526,9 +535,7 @@ function applyKnowledgeGraphFilters() {
   const type = document.querySelector("#knowledge-type-filter")?.value || "all";
   const stance = document.querySelector("#knowledge-stance-filter")?.value || "all";
 
-  if (knowledgeNetwork && window.renderFocusedResearchGraph) {
-    window.renderFocusedResearchGraph();
-  } else if (knowledgeNetwork) {
+  if (knowledgeNetwork) {
     const matches = knowledgeNetwork.nodes().filter(node => {
       const data = node.data();
       const typeMatch = type === "all" || data.type === type;
