@@ -3,11 +3,60 @@
   const button = document.getElementById("generate-proposal");
   const status = document.getElementById("proposal-status");
   const output = document.getElementById("proposal-output");
+  let pdfButton = null;
+  function clearPdfButton() {
+    if (pdfButton) pdfButton.remove();
+    pdfButton = null;
+  }
+  function addPdfButton(data, current) {
+    pdfButton = document.createElement("button");
+    pdfButton.type = "button";
+    pdfButton.className = "secondary-button";
+    pdfButton.textContent = "Download proposal PDF";
+    pdfButton.addEventListener("click", () => {
+      if (current !== generation) return;
+      try {
+        if (!window.jspdf?.jsPDF) throw new Error("PDF library could not load. Check your connection and reload.");
+        const doc = new window.jspdf.jsPDF({unit: "mm", format: "a4"});
+        let y = 23;
+        function write(text, heading = false) {
+          doc.setFont("times", heading ? "bold" : "normal");
+          doc.setFontSize(heading ? 14 : 12);
+          const lines = doc.splitTextToSize(String(text || ""), 170);
+          for (const line of lines) {
+            if (y > 273) { doc.addPage(); y = 23; }
+            doc.text(line, 20, y);
+            y += heading ? 7 : 6;
+          }
+          y += 4;
+        }
+        write("Research proposal", true);
+        for (const [key, value] of Object.entries(data.sections || {})) {
+          write(key.replaceAll("_", " ").replace(/^./, c => c.toUpperCase()), true);
+          write(value);
+        }
+        if (data.references?.length) {
+          write("References from this investigation", true);
+          for (const ref of data.references) write([ref.title, ref.authors, ref.year, ref.url].filter(Boolean).join(" - "));
+        }
+        const pages = doc.getNumberOfPages();
+        for (let i = 1; i <= pages; i++) {
+          doc.setPage(i); doc.setFont("times", "normal"); doc.setFontSize(10);
+          doc.text(String(i), 105, 287, {align: "center"});
+        }
+        doc.save("scholarai-research-proposal.pdf");
+      } catch (error) {
+        status.textContent = error.message || "PDF download failed.";
+      }
+    });
+    output.before(pdfButton);
+  }
   let report = null;
   let generation = 0;
   const originalRender = renderResults;
   renderResults = function(data) {
     generation++;
+    clearPdfButton();
     report = data;
     output.replaceChildren();
     status.textContent = "";
@@ -18,6 +67,7 @@
   button.addEventListener("click", async () => {
     if (!report || !report.papers_analyzed || button.disabled) return;
     const current = ++generation;
+    clearPdfButton();
     button.disabled = true;
     output.replaceChildren();
     status.textContent = "Generating your research proposal…";
@@ -67,6 +117,7 @@
           output.append(p);
         }
       }
+      if (Object.keys(data.sections || {}).length) addPdfButton(data, current);
       status.textContent = data.notice || "Draft generated. Verify before use.";
     } catch (error) {
       if (current === generation) status.textContent = error.message || "Proposal generation failed.";
