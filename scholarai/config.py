@@ -55,7 +55,7 @@ class Config:
     OPENALEX_TIMEOUT = float(os.getenv("OPENALEX_TIMEOUT", "15"))
     SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()
     SEMANTIC_SCHOLAR_TIMEOUT = float(os.getenv("SEMANTIC_SCHOLAR_TIMEOUT", "15"))
-    AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini").strip().lower()
+    AI_PROVIDER = os.getenv("AI_PROVIDER", "claude").strip().lower()
     OPENAI_COMPATIBLE_API_KEY = os.getenv("OPENAI_COMPATIBLE_API_KEY", "").strip()
     OPENAI_COMPATIBLE_BASE_URL = os.getenv("OPENAI_COMPATIBLE_BASE_URL", "").strip().rstrip("/")
     OPENAI_COMPATIBLE_MODEL = os.getenv("OPENAI_COMPATIBLE_MODEL", "").strip()
