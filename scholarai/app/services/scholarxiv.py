@@ -399,23 +399,34 @@ def search_papers(idea, config, include_metadata=False):
     ]
     deduplicated = _deduplicate_papers(normalized)
     direct_source_errors = []
+    direct_queries = []
     if config.get("DIRECT_SCIENTIFIC_SOURCES"):
-        try:
-            direct_papers = []
-            for query in queries[:2]:
+        from app.services.search_screening import screen
+        # Search additional formulations when the first pass yields too few
+        # usable, topically relevant abstracts. Never manufacture matches.
+        for query in queries[:4]:
+            if len(direct_queries) >= 2:
+                eligible_count = sum(
+                    bool(str(p.get("abstract") or "").strip())
+                    and screen(p, idea, pico).get("eligible", False)
+                    for p in deduplicated
+                )
+                if eligible_count >= 16:
+                    break
+            try:
                 found, errors = search_all_sources(
                     query, config, limit=max(5, min(per_query_limit, 40))
                 )
-                direct_papers.extend(found)
+                direct_queries.append(query)
                 direct_source_errors.extend(errors)
-            deduplicated = _deduplicate_papers(deduplicated + direct_papers)
-            if direct_papers:
-                for paper in direct_papers:
-                    if paper.get("source") not in sources_seen:
-                        sources_seen.append(paper["source"])
-        except Exception as exc:
-            logger.warning("Direct scientific source search failed: %s", type(exc).__name__)
-            direct_source_errors = [{"source": "Direct sources", "error": type(exc).__name__}]
+                deduplicated = _deduplicate_papers(deduplicated + found)
+                for paper in found:
+                    source = paper.get("source")
+                    if source and source not in sources_seen:
+                        sources_seen.append(source)
+            except Exception as exc:
+                logger.warning("Direct scientific source search failed: %s", type(exc).__name__)
+                direct_source_errors.append({"source": "Direct sources", "error": type(exc).__name__})
     before_filters = len(deduplicated)
     if pico:
         deduplicated = apply_medical_filters(deduplicated, config)
@@ -440,6 +451,7 @@ def search_papers(idea, config, include_metadata=False):
         "pico": pico,
         "query_errors": query_errors,
         "direct_source_errors": direct_source_errors,
+        "direct_queries": direct_queries,
         "filters": {
             "date_years": config.get("MEDICAL_SEARCH_DATE_YEARS", 0) if pico else 0,
             "study_designs": config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "") if pico else "",
