@@ -276,11 +276,11 @@ def search_papers(idea, config, include_metadata=False):
     base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     url = f"{base_url}/api/v1/papers/search"
     try:
-        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 50)), 100))
+        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 160)), 200))
         max_pages = max(1, min(int(config.get("SCHOLARXIV_MAX_PAGES", 2)), 5))
         timeout = float(config.get("SCHOLARXIV_TIMEOUT", 25))
     except (TypeError, ValueError):
-        max_results, max_pages, timeout = 50, 2, 25.0
+        max_results, max_pages, timeout = 160, 2, 25.0
 
     per_query_limit = min(
         50,
@@ -404,7 +404,7 @@ def search_papers(idea, config, include_metadata=False):
             direct_papers = []
             for query in queries[:2]:
                 found, errors = search_all_sources(
-                    query, config, limit=max(5, min(per_query_limit, 20))
+                    query, config, limit=max(5, min(per_query_limit, 40))
                 )
                 direct_papers.extend(found)
                 direct_source_errors.extend(errors)
