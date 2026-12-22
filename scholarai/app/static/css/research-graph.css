@@ -28,3 +28,23 @@
  .research-graph-controls { gap:6px; }
  .research-graph-controls select { max-width:145px; }
 }
+
+/* Focused explorer controls and restrained graph surface */
+.knowledge-map-panel { --graph-bg:#080f1e; --graph-panel:#0d1728; }
+.knowledge-map-panel .knowledge-graph-network { background:#080f1e; }
+.focus-navigation { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; }
+.focus-navigation button { padding:7px 12px; font-size:.82rem; }
+.focus-navigation button:disabled { opacity:.45; cursor:default; }
+.focus-breadcrumb { flex:1 1 100%; color:#94a3b8; font-size:.85rem; overflow-wrap:anywhere; }
+.knowledge-node-details .graph-type-label { color:#22d3ee; text-transform:uppercase; letter-spacing:.08em; font-size:.72rem; }
+.knowledge-node-details strong { color:#e2e8f0; font-size:1.05rem; }
+.knowledge-map-panel .knowledge-node-details { background:#0d1728; }
+.knowledge-map-panel .graph-legend { font-size:.78rem; }
+@media(max-width:700px) {
+ .focus-navigation { gap:5px; }
+ .focus-navigation button { padding:6px 8px; }
+ .knowledge-map-panel .knowledge-node-details { max-height:50%; box-shadow:0 -8px 20px #0005; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .knowledge-map-panel * { scroll-behavior:auto !important; animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
+}
