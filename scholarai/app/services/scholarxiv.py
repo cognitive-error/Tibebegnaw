@@ -415,12 +415,12 @@ def search_papers(idea, config, include_metadata=False):
     # Rank the entire candidate pool before applying the result cap.
     # Medical-only mode excludes unrelated non-medical records.
     medical_excluded = 0
-    if pico:
+    if deduplicated:
         medical_candidates = [p for p in deduplicated if is_medical_paper(p)]
         medical_excluded = len(deduplicated) - len(medical_candidates)
         from app.services.medical_search import score_medical_relevance
         deduplicated = sorted(medical_candidates, key=lambda p: (
-            score_medical_relevance(p, pico)["score"], bool(p.get("abstract"))
+            score_medical_relevance(p, pico)["score"] if pico else 0, bool(p.get("abstract"))
         ), reverse=True)
     papers = deduplicated[:max_results]
 
@@ -456,7 +456,7 @@ def search_papers(idea, config, include_metadata=False):
             "result_limit": max_results,
             "per_query_limit": per_query_limit,
         },
-        "medical_only": bool(pico),
+        "medical_only": True,
         "medical_excluded": medical_excluded,
         "raw_results": len(raw_items),
         "unique_results": len(_deduplicate_papers(normalized)),
