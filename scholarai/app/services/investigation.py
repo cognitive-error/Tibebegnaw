@@ -203,6 +203,39 @@ def investigate(idea, config):
         report["knowledge_graph"]["status"] = "unavailable"
         report.setdefault("limitations", []).append(logger_message)
 
+    # Keep evidence visible even when the separate graph extraction fails or
+    # returns no claims. Reuse only findings already linked to retrieved papers.
+    graph = report["knowledge_graph"]
+    if not any(n.get("type") == "claim" for n in graph.get("nodes", [])):
+        claims = []
+        for field, stance in (("supporting_evidence", "supporting"),
+                              ("opposing_evidence", "opposing"),
+                              ("mixed_evidence", "mixed")):
+            for item in report.get(field, []):
+                if isinstance(item, dict) and item.get("title") and item.get("reason"):
+                    claims.append({"claim": item["reason"], "evidence": item["reason"],
+                                   "stance": stance, "confidence": "low",
+                                   "paper_titles": [item["title"]]})
+        if claims:
+            fallback = assemble_knowledge_graph(idea, selected, {"claims": claims})
+            existing = {n["id"] for n in graph.get("nodes", [])}
+            for node in fallback["nodes"]:
+                if node["id"] not in existing:
+                    graph["nodes"].append(node)
+                    existing.add(node["id"])
+            existing_edges = {(e["source"], e["target"], e["relation"]) for e in graph.get("edges", [])}
+            for edge in fallback["edges"]:
+                key = (edge["source"], edge["target"], edge["relation"])
+                if key not in existing_edges:
+                    edge = dict(edge, id="fallback_" + str(len(graph["edges"]) + 1))
+                    graph["edges"].append(edge)
+                    existing_edges.add(key)
+            summary = graph.setdefault("summary", {})
+            summary["nodes"] = len(graph["nodes"])
+            summary["connections"] = len(graph["edges"])
+            summary["claims"] = sum(n.get("type") == "claim" for n in graph["nodes"])
+            graph["notice"] = graph.get("notice", "") + " Claims include evidence-analysis summaries; verify against the original abstracts."
+
     # Every paper sent to the AI provider is listed, even if Gemini only cites a subset
     # in its supporting/opposing/mixed evidence sections.
     assessment_map = {
