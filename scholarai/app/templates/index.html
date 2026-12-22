@@ -163,11 +163,26 @@
           <p id="proposal-status" role="status" aria-live="polite"></p>
           <div id="proposal-output"></div>
         </section>
+        <section class="result-panel" id="research-tools-panel">
+          <h3>Research intelligence tools</h3>
+          <p class="muted">Generate a draft from this investigation. Each action uses an additional AI request.</p>
+          <label for="research-tool-gap">Research gap (optional)</label>
+          <select id="research-tool-gap"><option value="">Entire investigation</option></select>
+          <div class="graph-toolbar">
+            <button type="button" data-research-tool="hypotheses">Generate hypotheses</button>
+            <button type="button" data-research-tool="critic">Critique research idea</button>
+            <button type="button" data-research-tool="methodology">Design methodology</button>
+            <button type="button" data-research-tool="recommendations">Research recommendations</button>
+          </div>
+          <p id="research-tools-status" role="status" aria-live="polite"></p>
+          <div id="research-tools-output"></div>
+        </section>
         <p class="disclaimer">Medical research assistance only: this tool does not diagnose conditions or recommend treatment. AI-generated findings require verification by qualified medical and research professionals.</p>
       </section>
     </main>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <script src="{{ url_for('static', filename='js/proposal.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/research-tools.js') }}"></script>
   </body>
 </html>
