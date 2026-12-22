@@ -41,4 +41,9 @@ jobs:
         run: python -m pytest -q
 
       - name: Check frontend JavaScript syntax
-        run: node --check app/static/js/main.js
+        run: |
+          node --check app/static/js/main.js
+          node --check app/static/js/graph-style.js
+          node --check app/static/js/graph-workspace.js
+          node --check app/static/js/research-tools.js
+          node --test tests/graph-workspace.test.cjs
