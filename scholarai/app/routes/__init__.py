@@ -81,3 +81,19 @@ def proposal_route():
     except Exception:
         current_app.logger.exception("Proposal generation failed")
         return jsonify({"error": "Proposal generation failed.", "code": "PROPOSAL_ERROR"}), 500
+
+
+@main_bp.post("/api/research-tools")
+def research_tools_route():
+    from app.services.research_tools import generate_tool
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return jsonify({"error": "A research tool action is required."}), 400
+    try:
+        return jsonify(generate_tool(payload["action"], payload.get("report"),
+                                     current_app.config, payload.get("gap")))
+    except IntegrationError as exc:
+        return jsonify({"error": exc.message, "code": exc.code}), exc.status_code
+    except Exception:
+        current_app.logger.exception("Research tool failed")
+        return jsonify({"error": "Research tool failed.", "code": "TOOL_ERROR"}), 500
