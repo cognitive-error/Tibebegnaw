@@ -7,7 +7,6 @@
     <meta name="description" content="Investigate medical and biomedical hypotheses against scientific literature.">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
       <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
-      <link rel="stylesheet" href="{{ url_for('static', filename='css/research-graph.css') }}">
   </head>
   <body>
     <main class="container">
@@ -65,25 +64,6 @@
               <button type="button" id="graph-fit" class="secondary-button">Fit map</button>
             </div>
           </div>
-          <div class="research-graph-controls">
-            <label>Graph mode
-              <select id="graph-mode">
-                <option value="all">Knowledge graph</option>
-                <option value="evidence">Evidence graph</option>
-                <option value="gaps">Research gaps</option>
-                <option value="hypothesis">Hypothesis graph</option>
-                <option value="citations">Citation graph</option>
-              </select>
-            </label>
-            <label>Relationship
-              <select id="graph-relation"><option value="">All relationships</option></select>
-            </label>
-            <button type="button" id="graph-zoom-in" class="secondary-button" aria-label="Zoom in">+</button>
-            <button type="button" id="graph-zoom-out" class="secondary-button" aria-label="Zoom out">−</button>
-            <button type="button" id="graph-reset" class="secondary-button">Reset layout</button>
-            <button type="button" id="graph-fullscreen" class="secondary-button">Fullscreen</button>
-          </div>
-          <p id="graph-mode-status" class="graph-mode-status" role="status" aria-live="polite"></p>
           <div class="graph-explorer-controls">
             <label>Search the map
               <input id="knowledge-search" type="search" placeholder="Find a concept, claim, or paper…" autocomplete="off">
@@ -124,19 +104,16 @@
             <span><i class="legend-line legend-conflict"></i>Contradiction</span>
           </div>
           <div id="knowledge-graph-stats" class="graph-stats" aria-live="polite"></div>
-          <div class="research-graph-workspace">
           <div id="knowledge-graph-network" class="knowledge-graph-network" role="img" aria-label="Interactive scientific knowledge network"></div>
-          <aside id="knowledge-node-details" class="knowledge-node-details" aria-live="polite">
-            <strong>Explore the map</strong>
-            <p class="muted">Select a node or connection to inspect its evidence and source papers.</p>
-          </aside>
-          </div>
           <div class="tree-toolbar">
             <button type="button" id="tree-expand-all" class="secondary-button">Expand all branches</button>
             <button type="button" id="tree-collapse-all" class="secondary-button">Collapse all branches</button>
           </div>
           <div id="knowledge-graph-tree" class="knowledge-graph-tree" hidden></div>
-
+          <aside id="knowledge-node-details" class="knowledge-node-details" aria-live="polite">
+            <strong>Explore the map</strong>
+            <p class="muted">Select a node or connection to inspect its evidence and source papers.</p>
+          </aside>
           <p id="knowledge-graph-notice" class="disclaimer"></p>
         </section>
 
@@ -186,28 +163,11 @@
           <p id="proposal-status" role="status" aria-live="polite"></p>
           <div id="proposal-output"></div>
         </section>
-        <section class="result-panel" id="research-tools-panel">
-          <h3>Research intelligence tools</h3>
-          <p class="muted">Generate a draft from this investigation. Each action uses an additional AI request.</p>
-          <label for="research-tool-gap">Research gap (optional)</label>
-          <select id="research-tool-gap"><option value="">Entire investigation</option></select>
-          <div class="graph-toolbar">
-            <button type="button" data-research-tool="hypotheses">Generate hypotheses</button>
-            <button type="button" data-research-tool="critic">Critique research idea</button>
-            <button type="button" data-research-tool="methodology">Design methodology</button>
-            <button type="button" data-research-tool="recommendations">Research recommendations</button>
-          </div>
-          <p id="research-tools-status" role="status" aria-live="polite"></p>
-          <div id="research-tools-output"></div>
-        </section>
         <p class="disclaimer">Medical research assistance only: this tool does not diagnose conditions or recommend treatment. AI-generated findings require verification by qualified medical and research professionals.</p>
       </section>
     </main>
-    <script src="{{ url_for('static', filename='js/graph-style.js') }}"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <script src="{{ url_for('static', filename='js/proposal.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/research-tools.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/graph-workspace.js') }}"></script>
   </body>
 </html>
