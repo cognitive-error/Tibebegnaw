@@ -363,13 +363,25 @@ function renderKnowledgeGraph(graph) {
       minZoom: 0.15,
       maxZoom: 3,
       wheelSensitivity: 0.18,
-      layout: { name: "cose", animate: true, animationDuration: 450, fit: true, padding: 35, nodeRepulsion: 7000, idealEdgeLength: 115 },
+      layout: { name: "cose", animate: true, animationDuration: 450, fit: true, padding: 35, nodeRepulsion: 12000, idealEdgeLength: 145, numIter: 1000 },
       style: researchGraphStyles(),
     });
-    knowledgeNetwork.on("tap", "node", event => showKnowledgeDetails(event.target.data(), false));
+    knowledgeNetwork.on("tap", "node", event => {
+      const node = event.target;
+      knowledgeNetwork.elements().removeClass("graph-dim graph-neighbor");
+      const neighborhood = node.closedNeighborhood();
+      knowledgeNetwork.elements().not(neighborhood).addClass("graph-dim");
+      neighborhood.addClass("graph-neighbor");
+      showKnowledgeDetails(node.data(), false);
+      document.getElementById("knowledge-node-details").classList.add("inspector-open");
+    });
+    knowledgeNetwork.on("dbltap", "node", event => {
+      knowledgeNetwork.animate({fit:{eles:event.target.closedNeighborhood(), padding:70}}, {duration:350});
+    });
     knowledgeNetwork.on("tap", "edge", event => showKnowledgeDetails(event.target.data(), true));
     knowledgeNetwork.on("tap", event => {
       if (event.target === knowledgeNetwork) {
+        knowledgeNetwork.elements().removeClass("graph-dim graph-neighbor");
         const details = document.querySelector("#knowledge-node-details");
         details.replaceChildren(makeText("strong", "", "Knowledge map"), makeText("p", "muted", "Select a node or connection to inspect its evidence."));
       }
@@ -530,7 +542,7 @@ function applyKnowledgeGraphFilters() {
       const stanceMatch = stance === "all" || data.stance === stance;
       const sourceText = (data.sources || []).map(source => [source.title, source.authors, source.year].join(" ")).join(" ");
       const searchMatch = !search || (String(data.label || "") + " " + String(data.description || "") + " " + sourceText).toLowerCase().includes(search);
-      return typeMatch && stanceMatch && searchMatch;
+      return typeMatch && stanceMatch && searchMatch && researchGraphModeAllows(data, document.getElementById("graph-mode")?.value);
     });
     const visibleIds = new Set(matches.map(node => node.id()));
     if (search) {
@@ -538,7 +550,7 @@ function applyKnowledgeGraphFilters() {
         const data = neighbor.data();
         const typeMatch = type === "all" || data.type === type;
         const stanceMatch = stance === "all" || data.stance === stance;
-        if (typeMatch && stanceMatch) visibleIds.add(neighbor.id());
+        if (typeMatch && stanceMatch && researchGraphModeAllows(data, document.getElementById("graph-mode")?.value)) visibleIds.add(neighbor.id());
       }));
     }
     knowledgeNetwork.nodes().forEach(node => {
@@ -546,7 +558,11 @@ function applyKnowledgeGraphFilters() {
       else node.hide();
     });
     knowledgeNetwork.edges().forEach(edge => {
-      const visible = visibleIds.has(edge.data("source")) && visibleIds.has(edge.data("target"));
+      const mode = document.getElementById("graph-mode")?.value;
+      const relation = edge.data("relation");
+      const visible = visibleIds.has(edge.data("source")) && visibleIds.has(edge.data("target")) &&
+        (mode !== "citations" || relation === "cites") &&
+        (!document.getElementById("graph-relation")?.value || relation === document.getElementById("graph-relation").value);
       if (visible) edge.show();
       else edge.hide();
     });
