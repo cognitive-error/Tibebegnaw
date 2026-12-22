@@ -46,7 +46,7 @@ def _screening_summary(papers):
     return counts
 
 
-def _empty_report(idea, retrieval, papers, message, investigation_id=None):
+def _empty_report(idea, retrieval, papers, message, investigation_id=None, config=None):
     limitations = [message]
     if retrieval.get("note"):
         limitations.append(str(retrieval["note"]))
@@ -68,7 +68,7 @@ def _empty_report(idea, retrieval, papers, message, investigation_id=None):
         "papers_analyzed": 0,
         "screening": _screening_summary(papers),
         "retrieval": retrieval,
-        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config)},
+        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config or {})},
         "knowledge_graph": assemble_knowledge_graph(idea, papers, {}),
         "investigation_id": investigation_id,
     }
@@ -88,7 +88,7 @@ def investigate(idea, config):
             retrieval,
             papers,
             "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
-            investigation_id,
+            investigation_id, config,
         )
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
@@ -154,7 +154,7 @@ def investigate(idea, config):
             retrieval,
             papers,
             "Papers were retrieved, but none had enough topical overlap with the hypothesis and a usable abstract to justify evidence analysis. The hypothesis remains unassessed.",
-            investigation_id,
+            investigation_id, config,
         )
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
