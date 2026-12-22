@@ -15,6 +15,7 @@
     gapSelect.replaceChildren(new Option("Entire investigation", ""));
     gaps.forEach((gap, i) => gapSelect.add(new Option(gap.label || "Research gap " + (i + 1), String(i))));
     output.replaceChildren();
+    gapSelect.disabled = false;
     status.textContent = data.papers_analyzed ? "" : "Analyze papers before using research tools.";
     buttons.forEach(b => b.disabled = !data.papers_analyzed);
     return originalRender(data);
@@ -35,7 +36,7 @@
     try {
       const response = await fetch("/api/research-tools", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({action, report, gap})
+        body: JSON.stringify({action, report: {research_idea: report.research_idea, summary: report.summary, verdict: report.verdict, papers_analyzed: report.papers_analyzed, references: report.references, supporting_evidence: report.supporting_evidence, opposing_evidence: report.opposing_evidence, mixed_evidence: report.mixed_evidence, limitations: report.limitations, knowledge_graph: {nodes: gaps.map(n => ({type: n.type, label: n.label, description: n.description, sources: n.sources}))}}, gap})
       });
       const data = await readJsonResponse(response);
       if (!response.ok) throw new Error(data.error || "Research tool failed.");
