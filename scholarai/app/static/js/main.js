@@ -363,25 +363,35 @@ function renderKnowledgeGraph(graph) {
       minZoom: 0.15,
       maxZoom: 3,
       wheelSensitivity: 0.18,
-      layout: { name: "cose", animate: true, animationDuration: 450, fit: true, padding: 35, nodeRepulsion: 12000, idealEdgeLength: 145, numIter: 1000 },
-      style: researchGraphStyles(),
+      layout: { name: "cose", animate: true, animationDuration: 450, fit: true, padding: 35, nodeRepulsion: 7000, idealEdgeLength: 115 },
+      style: [
+        { selector: "node", style: { "label": "data(label)", "font-size": 10, "text-wrap": "wrap", "text-max-width": 115, "text-valign": "center", "text-halign": "center", "color": "#172033", "background-color": "#dbe5f7", "border-width": 1, "border-color": "#7185aa", "width": "label", "height": "label", "padding": "12px", "shape": "round-rectangle" } },
+        { selector: 'node[type = "hypothesis"]', style: { "background-color": "#1f4fa8", "color": "#ffffff", "font-size": 13, "font-weight": "bold", "border-color": "#173d82" } },
+        { selector: 'node[type = "concept"]', style: { "background-color": "#d8f0e5", "border-color": "#3d9870" } },
+        { selector: 'node[type = "claim"]', style: { "background-color": "#fff0cf", "border-color": "#c18b2c" } },
+        { selector: 'node[type = "paper"]', style: { "background-color": "#e7eaf0", "border-color": "#8994a7", "shape": "round-rectangle" } },
+        { selector: 'node[type = "research_gap"]', style: { "background-color": "#f8dddd", "border-color": "#c36a6a" } },
+        { selector: 'node[type = "limitation"]', style: { "background-color": "#fce8d5", "border-color": "#c47b36" } },
+        { selector: 'node[conceptType = "exposure"]', style: { "background-color": "#d8e8ff", "border-color": "#4b78bd" } },
+        { selector: 'node[conceptType = "mechanism"]', style: { "background-color": "#d8f0e5", "border-color": "#3d9870" } },
+        { selector: 'node[conceptType = "outcome"]', style: { "background-color": "#f8dddd", "border-color": "#c36a6a" } },
+        { selector: 'node[conceptType = "population"]', style: { "background-color": "#eee2ff", "border-color": "#8966b3" } },
+        { selector: 'node[conceptType = "risk_factor"]', style: { "background-color": "#ffe7d1", "border-color": "#c47b36" } },
+        { selector: 'node[conceptType = "intervention"]', style: { "background-color": "#d8eff4", "border-color": "#438b9a" } },
+        { selector: 'node[conceptType = "method"]', style: { "background-color": "#e6eaf1", "border-color": "#7c8799" } },
+        { selector: 'node[conceptType = "biomarker"]', style: { "background-color": "#f5e4f3", "border-color": "#a36c9d" } },
+        { selector: "edge", style: { "width": 1.5, "line-color": "#9aa7bc", "target-arrow-color": "#9aa7bc", "target-arrow-shape": "triangle", "curve-style": "bezier", "label": "data(label)", "font-size": 8, "color": "#58657b", "text-background-color": "#ffffff", "text-background-opacity": 0.85, "text-background-padding": 2 } },
+        { selector: 'edge[relation = "supports_claim"]', style: { "line-color": "#23845a", "target-arrow-color": "#23845a" } },
+        { selector: 'edge[relation = "challenges_claim"]', style: { "line-color": "#c04c4c", "target-arrow-color": "#c04c4c", "line-style": "dashed" } },
+        { selector: 'edge[relation = "contradicts"]', style: { "line-color": "#c04c4c", "target-arrow-color": "#c04c4c", "line-style": "dashed", "width": 2.5 } },
+        { selector: 'edge[relation = "corroborates"]', style: { "line-color": "#23845a", "target-arrow-color": "#23845a", "width": 2 } },
+        { selector: ":selected", style: { "border-width": 3, "border-color": "#2457d6", "line-color": "#2457d6", "target-arrow-color": "#2457d6" } },
+      ],
     });
-    knowledgeNetwork.on("tap", "node", event => {
-      const node = event.target;
-      knowledgeNetwork.elements().removeClass("graph-dim graph-neighbor");
-      const neighborhood = node.closedNeighborhood();
-      knowledgeNetwork.elements().not(neighborhood).addClass("graph-dim");
-      neighborhood.addClass("graph-neighbor");
-      showKnowledgeDetails(node.data(), false);
-      document.getElementById("knowledge-node-details").classList.add("inspector-open");
-    });
-    knowledgeNetwork.on("dbltap", "node", event => {
-      knowledgeNetwork.animate({fit:{eles:event.target.closedNeighborhood(), padding:70}}, {duration:350});
-    });
+    knowledgeNetwork.on("tap", "node", event => showKnowledgeDetails(event.target.data(), false));
     knowledgeNetwork.on("tap", "edge", event => showKnowledgeDetails(event.target.data(), true));
     knowledgeNetwork.on("tap", event => {
       if (event.target === knowledgeNetwork) {
-        knowledgeNetwork.elements().removeClass("graph-dim graph-neighbor");
         const details = document.querySelector("#knowledge-node-details");
         details.replaceChildren(makeText("strong", "", "Knowledge map"), makeText("p", "muted", "Select a node or connection to inspect its evidence."));
       }
@@ -542,7 +552,7 @@ function applyKnowledgeGraphFilters() {
       const stanceMatch = stance === "all" || data.stance === stance;
       const sourceText = (data.sources || []).map(source => [source.title, source.authors, source.year].join(" ")).join(" ");
       const searchMatch = !search || (String(data.label || "") + " " + String(data.description || "") + " " + sourceText).toLowerCase().includes(search);
-      return typeMatch && stanceMatch && searchMatch && researchGraphModeAllows(data, document.getElementById("graph-mode")?.value);
+      return typeMatch && stanceMatch && searchMatch;
     });
     const visibleIds = new Set(matches.map(node => node.id()));
     if (search) {
@@ -550,7 +560,7 @@ function applyKnowledgeGraphFilters() {
         const data = neighbor.data();
         const typeMatch = type === "all" || data.type === type;
         const stanceMatch = stance === "all" || data.stance === stance;
-        if (typeMatch && stanceMatch && researchGraphModeAllows(data, document.getElementById("graph-mode")?.value)) visibleIds.add(neighbor.id());
+        if (typeMatch && stanceMatch) visibleIds.add(neighbor.id());
       }));
     }
     knowledgeNetwork.nodes().forEach(node => {
@@ -558,11 +568,7 @@ function applyKnowledgeGraphFilters() {
       else node.hide();
     });
     knowledgeNetwork.edges().forEach(edge => {
-      const mode = document.getElementById("graph-mode")?.value;
-      const relation = edge.data("relation");
-      const visible = visibleIds.has(edge.data("source")) && visibleIds.has(edge.data("target")) &&
-        (mode !== "citations" || relation === "cites") &&
-        (!document.getElementById("graph-relation")?.value || relation === document.getElementById("graph-relation").value);
+      const visible = visibleIds.has(edge.data("source")) && visibleIds.has(edge.data("target"));
       if (visible) edge.show();
       else edge.hide();
     });
@@ -613,7 +619,6 @@ function downloadKnowledgeFile(filename, content, mimeType) {
 
 function bindKnowledgeGraphControls(graph) {
   currentKnowledgeGraph = graph || { nodes: [], edges: [], summary: {} };
-  window.refreshResearchWorkspace?.();
   ["knowledge-search", "knowledge-type-filter", "knowledge-stance-filter"].forEach(id => {
     const control = document.getElementById(id);
     if (!control) return;
