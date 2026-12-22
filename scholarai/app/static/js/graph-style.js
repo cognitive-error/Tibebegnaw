@@ -8,6 +8,8 @@ function researchGraphStyles() {
     {selector:"edge",style:{"width":1,"line-color":"#43a7c4","opacity":0.55,"curve-style":"bezier","target-arrow-shape":"triangle","target-arrow-color":"#43a7c4","arrow-scale":0.65,"label":"","overlay-opacity":0}},
     {selector:'edge[relation = "contradicts"], edge[relation = "challenges_claim"]',style:{"line-color":"#f08094","target-arrow-color":"#f08094","line-style":"dashed"}},
     {selector:'edge[relation = "supports_claim"], edge[relation = "corroborates"]',style:{"line-color":"#60d6a1","target-arrow-color":"#60d6a1"}},
+    {selector:".ai-draft",style:{"border-style":"dashed","border-color":"#c6a3ff"}},
+    {selector:'edge[relation = "ai_suggested"]',style:{"line-style":"dashed","line-color":"#c6a3ff","target-arrow-color":"#c6a3ff"}},
     {selector:".graph-dim",style:{"opacity":0.13}},
     {selector:".graph-neighbor",style:{"opacity":1}},
     {selector:"node:selected",style:{"border-width":3,"border-color":"#ffffff","background-color":"#21415a"}},
