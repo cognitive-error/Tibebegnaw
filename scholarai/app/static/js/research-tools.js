@@ -39,6 +39,9 @@
       const data = await readJsonResponse(response);
       if (!response.ok) throw new Error(data.error || "Research tool failed.");
       if (current !== generation) return;
+      document.dispatchEvent(new CustomEvent("scholarai:research-draft", {
+        detail: { action: button.dataset.researchTool, gap, sections: data.sections || {} }
+      }));
       for (const [key, value] of Object.entries(data.sections || {})) {
         const section = document.createElement("section");
         section.className = "evidence-card";
