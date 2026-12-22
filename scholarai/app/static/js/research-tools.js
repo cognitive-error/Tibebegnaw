@@ -51,7 +51,7 @@
         const h = document.createElement("h4"); h.textContent = "References from this investigation"; output.append(h);
         for (const ref of data.references) {
           const p = document.createElement("p"); p.textContent = [ref.title, ref.authors, ref.year].filter(Boolean).join(" · ");
-          if (/^https?:\\/\\//i.test(ref.url || "")) {
+          if (["http:", "https:"].some(protocol => { try { return new URL(ref.url).protocol === protocol; } catch { return false; } })) {
             const a = document.createElement("a"); a.href = ref.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = " Open paper"; p.append(a);
           }
           output.append(p);
