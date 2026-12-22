@@ -9,6 +9,12 @@ def provider_status(config):
     if provider == "gemini":
         configured = bool(config.get("GEMINI_API_KEY"))
         model = config.get("GEMINI_MODEL")
+    elif provider == "claude":
+        configured = bool(config.get("ANTHROPIC_API_KEY") and config.get("CLAUDE_MODEL"))
+        model = config.get("CLAUDE_MODEL")
+    elif provider == "hybrid":
+        configured = bool(config.get("GEMINI_API_KEY") and config.get("ANTHROPIC_API_KEY") and config.get("CLAUDE_MODEL"))
+        model = f'{config.get("GEMINI_MODEL")} + {config.get("CLAUDE_MODEL")}'
     elif provider == "openai-compatible":
         configured = bool(config.get("OPENAI_COMPATIBLE_API_KEY") and config.get("OPENAI_COMPATIBLE_BASE_URL"))
         model = config.get("OPENAI_COMPATIBLE_MODEL")

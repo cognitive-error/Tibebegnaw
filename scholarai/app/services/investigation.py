@@ -1,4 +1,5 @@
 from app.services.errors import IntegrationError
+from app.services.provider import provider_status
 from app.services.gemini import analyze_evidence
 from app.services.knowledge_graph import analyze_knowledge_graph, assemble_knowledge_graph
 from app.services.research import categorize_paper
@@ -8,6 +9,12 @@ import time
 import uuid
 
 from app.services.storage import save_investigation
+
+
+def _analysis_name(config):
+    return {"claude": "Anthropic Claude", "hybrid": "Google Gemini + Anthropic Claude"}.get(
+        config.get("AI_PROVIDER", "gemini"), "Google Gemini"
+    )
 
 
 def _paper_reference(paper, analyzed=True):
@@ -58,7 +65,7 @@ def _empty_report(idea, retrieval, papers, message, investigation_id=None):
         "papers_analyzed": 0,
         "screening": _screening_summary(papers),
         "retrieval": retrieval,
-        "providers": {"literature": "ScholarXIV", "analysis": "Google Gemini"},
+        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config)},
         "knowledge_graph": assemble_knowledge_graph(idea, papers, {}),
         "investigation_id": investigation_id,
     }
@@ -157,7 +164,17 @@ def investigate(idea, config):
         max_analysis = 20
     selected = selected[:max_analysis]
 
-    report = analyze_evidence(idea, selected, config)
+    mode = config.get("AI_PROVIDER", "gemini")
+    if mode not in {"gemini", "claude", "hybrid"}:
+        raise IntegrationError("AI_PROVIDER_INVALID", "Choose gemini, claude, or hybrid.", 503)
+    if not provider_status(config)["configured"]:
+        raise IntegrationError("AI_PROVIDER_NOT_CONFIGURED", "Configure the API keys for the selected AI provider.", 503)
+    evidence_config = dict(config)
+    graph_config = dict(config)
+    if mode == "hybrid":
+        evidence_config["AI_PROVIDER"] = "gemini"
+        graph_config["AI_PROVIDER"] = "claude"
+    report = analyze_evidence(idea, selected, evidence_config)
     report["papers_retrieved"] = len(papers)
     report["papers_selected"] = len(selected)
     report["papers_analyzed"] = len(selected)
@@ -168,7 +185,7 @@ def investigate(idea, config):
     # Build the graph from the same screened papers; graph failure must not
     # invalidate an otherwise successful evidence investigation.
     try:
-        report["knowledge_graph"] = analyze_knowledge_graph(idea, selected, config)
+        report["knowledge_graph"] = analyze_knowledge_graph(idea, selected, graph_config)
         report["knowledge_graph"].setdefault("status", "ready")
     except IntegrationError as exc:
         logger_message = f"Knowledge graph unavailable ({exc.code}): {exc.message}"
@@ -176,7 +193,7 @@ def investigate(idea, config):
         report["knowledge_graph"]["status"] = "unavailable"
         report.setdefault("limitations", []).append(logger_message)
 
-    # Every paper sent to Gemini is listed, even if Gemini only cites a subset
+    # Every paper sent to the AI provider is listed, even if Gemini only cites a subset
     # in its supporting/opposing/mixed evidence sections.
     assessment_map = {
         " ".join(str(item.get("title") or "").casefold().split()): item
@@ -203,13 +220,13 @@ def investigate(idea, config):
     excluded = len(papers) - len(selected)
     if excluded:
         report.setdefault("limitations", []).append(
-            f"{excluded} retrieved paper(s) were not included in Gemini analysis because they were weakly relevant, lacked an abstract, or exceeded the analysis limit."
+            f"{excluded} retrieved paper(s) were not included in AI analysis because they were weakly relevant, lacked an abstract, or exceeded the analysis limit."
         )
     if retrieval.get("note"):
         report.setdefault("limitations", []).append(str(retrieval["note"]))
     report["providers"] = {
         "literature": "ScholarXIV",
-        "analysis": "Google Gemini",
+        "analysis": _analysis_name(config),
     }
     retrieval["investigation_duration_seconds"] = round(
         time.perf_counter() - investigation_started, 3
@@ -217,7 +234,7 @@ def investigate(idea, config):
     report["investigation_id"] = investigation_id
     report.setdefault("provider_status", {
         "literature": "ScholarXIV",
-        "analysis": "Google Gemini",
+        "analysis": _analysis_name(config),
     })
     save_investigation(
         config.get("DATABASE_PATH", ""),

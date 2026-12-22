@@ -156,9 +156,18 @@
           <h3>References used in analysis</h3>
           <div id="references"></div>
         </section>
+        <section class="result-panel" id="proposal-panel">
+          <h3>Generate research proposal</h3>
+          <p class="muted">Turn this investigation's evidence and gaps into a draft research plan. Uses an additional AI request.</p>
+          <button type="button" id="generate-proposal">Generate research proposal</button>
+          <p id="proposal-status" role="status" aria-live="polite"></p>
+          <div id="proposal-output"></div>
+        </section>
         <p class="disclaimer">Medical research assistance only: this tool does not diagnose conditions or recommend treatment. AI-generated findings require verification by qualified medical and research professionals.</p>
       </section>
     </main>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/proposal.js') }}"></script>
   </body>
 </html>
