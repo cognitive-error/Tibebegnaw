@@ -194,7 +194,7 @@
     });
     center.addClass("focus-center");
     cy.edges().forEach(e => {
-      if (ids.has(e.source().id()) && ids.has(e.target().id()) && (!relation || e.data("relation") === relation) &&
+      if (ids.has(e.source().id()) && ids.has(e.target().id()) && (e.source().id() === focus || e.target().id() === focus) && (!relation || e.data("relation") === relation) &&
           (mode !== "citations" || e.data("relation") === "cites")) e.show();
     });
     // Fixed radial slots keep text labels separated; outer ring used for expanded views.
@@ -218,7 +218,7 @@
     if (id !== focus) { history.push(focus); focus = id; }
     limit = 10;
     for (const id of ["knowledge-search","graph-relation"]) $(id).value = "";
-    $("knowledge-type-filter").value = "all"; $("knowledge-stance-filter").value = "all"; $("graph-mode").value = "all";
+    $("knowledge-type-filter").value = "all"; $("knowledge-stance-filter").value = "all";
     render();
     showKnowledgeDetails(network.getElementById(id).data(),false);
   };
