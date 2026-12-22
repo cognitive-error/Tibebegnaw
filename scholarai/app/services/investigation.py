@@ -161,7 +161,7 @@ def investigate(idea, config):
 
     try:
         max_analysis = max(
-            1, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 16)), 40)
+            16, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 16)), 40)
         )
     except (TypeError, ValueError):
         max_analysis = 16
